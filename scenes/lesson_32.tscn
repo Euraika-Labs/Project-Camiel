@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/data_ordered_lesson.gd" id="1_lesson"]
+[ext_resource type="PackedScene" path="res://scenes/lesson_room.tscn" id="2_room"]
+[ext_resource type="PackedScene" path="res://scenes/camiel.tscn" id="3_camiel"]
+[ext_resource type="Script" path="res://scripts/camiel_controller.gd" id="4_controller"]
+[ext_resource type="PackedScene" path="res://scenes/ui/lesson_hud.tscn" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/ui/lesson_hud.gd" id="6_hud_script"]
+[ext_resource type="Script" path="res://scripts/world/lesson_weather.gd" id="7_weather"]
+
+[node name="Lesson32" type="Node3D"]
+script = ExtResource("1_lesson")
+lesson_id = "lesson_32"
+
+[node name="LessonRoom" parent="." instance=ExtResource("2_room")]
+chapter = 2
+half_extent = 9.0
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 4.5)
+
+[node name="Camiel" parent="." instance=ExtResource("3_camiel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 4.5)
+script = ExtResource("4_controller")
+
+[node name="Hud" parent="." instance=ExtResource("5_hud")]
+unique_name_in_owner = true
+process_mode = 3
+script = ExtResource("6_hud_script")
+
+[node name="Weather" type="Node3D" parent="."]
+script = ExtResource("7_weather")

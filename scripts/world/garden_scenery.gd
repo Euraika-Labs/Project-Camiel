@@ -3,6 +3,11 @@ extends Node3D
 ## Decoration has no collision. The scene's authored play boundaries stay in place.
 
 const MEADOW := preload("res://assets/materials/ground.tres")
+## Soft, rounded garden plants modelled in Blender (assets/environment/garden_plants.blend).
+const PLANTS := preload("res://assets/environment/garden_plants.glb")
+const LEAF_SURFACES: Array[String] = ["Leaf", "LeafLight"]
+const TREES: Array[StringName] = [&"tree_round", &"tree_round", &"tree_pine", &"tree_birch"]
+const FLOWERS: Array[StringName] = [&"flower_daisy", &"flower_tulip_red", &"flower_tulip_yellow", &"flower_bluebell"]
 const SCREEN_ANTIALIAS := preload("res://assets/materials/screen_antialias.gdshader")
 const CANOPIES: Array[Color] = [
 	Color("#608c4f"), Color("#769758"), Color("#58856a"), Color("#5d9467"),
@@ -22,6 +27,7 @@ var _placements: Dictionary[StringName, Array] = {}
 
 
 func _ready() -> void:
+	_fit_room()
 	if DisplayServer.get_name() == "headless":
 		return
 	_random.seed = 6871 + chapter * 307
@@ -53,21 +59,34 @@ func _light_garden() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#f3f5e4")
-	environment.ambient_light_energy = 0.46
+	# Ambient light comes from the sky: tops catch a cool sky tint, undersides a
+	# warmer bounce, which gives soft depth without changing the lesson colours.
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 0.45
+	environment.ambient_light_color = Color("#f6f1df")
+	environment.ambient_light_energy = 0.5
+	# A touch more contrast and colour keeps red, blue, yellow and green clearly apart.
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 1.12
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.28
+	environment.glow_strength = 0.9
+	environment.glow_hdr_threshold = 1.05
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#dce7c9")
-	environment.fog_density = 0.016
+	environment.fog_density = 0.011
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-56.0, -31.0, 0.0)
 	sun.light_color = Color("#fff1d2")
-	sun.light_energy = 0.56
+	sun.light_energy = 0.78
 	sun.shadow_enabled = true
-	sun.shadow_opacity = 0.74
+	sun.shadow_opacity = 0.7
+	sun.shadow_blur = 1.6
 	sun.directional_shadow_max_distance = 36.0
 	var software_browser: bool = (
 		OS.has_feature("web")
@@ -122,6 +141,29 @@ func _prepare_meshes() -> void:
 	_register(&"paving_light", _cylinder(0.44, 0.5), Color("#d4ae83"))
 	_register(&"rail", BoxMesh.new(), Color("#ad8260"))
 	_register(&"post", BoxMesh.new(), Color("#c49f74"))
+	_register_plants(leaf_color)
+
+
+## Takes each plant mesh from the shared library and tints its leaves with
+## this chapter's canopy colour, so every lesson garden keeps its own green.
+func _register_plants(leaf_color: Color) -> void:
+	var library := PLANTS.instantiate()
+	for node in library.find_children("*", "MeshInstance3D", true, false):
+		var source := (node as MeshInstance3D).mesh
+		if source == null:
+			continue
+		var mesh := source.duplicate() as Mesh
+		for surface in mesh.get_surface_count():
+			var material := mesh.surface_get_material(surface)
+			if material == null or not LEAF_SURFACES.has(material.resource_name):
+				continue
+			var leaf := StandardMaterial3D.new()
+			leaf.albedo_color = leaf_color.lightened(0.18) if material.resource_name == "LeafLight" else leaf_color
+			leaf.roughness = 0.9
+			mesh.surface_set_material(surface, leaf)
+		_meshes[StringName(node.name)] = mesh
+		_placements[StringName(node.name)] = []
+	library.free()
 
 
 func _plant_orchard() -> void:
@@ -148,13 +190,26 @@ func _plant_orchard() -> void:
 	for index in range(15):
 		var x := _random.randf_range(-radius + 0.85, radius - 0.85)
 		_border_plant(Vector3(x, 0, -radius + _random.randf_range(0.35, 0.64)))
+	_scatter_meadow(radius)
+
+
+## Grass tufts and a few flowers along the edges and outside the play area;
+## the play area itself stays clear so lesson objects on the ground stay visible.
+func _scatter_meadow(radius: float) -> void:
+	for index in range(260):
+		var at := Vector3(_random.randf_range(-20.0, 20.0), 0.0, _random.randf_range(-radius - 14.0, radius + 6.0))
+		var inside := absf(at.x) < radius - 0.9 and at.z > -radius + 0.9 and at.z < radius - 0.9
+		if inside:
+			continue
+		_stamp(&"grass_tuft", at, Vector3.ONE * _random.randf_range(0.9, 1.6), _random.randf() * TAU)
+		if _random.randf() < 0.12:
+			var flower: StringName = FLOWERS[_random.randi() % FLOWERS.size()]
+			_stamp(flower, at + Vector3(0.15, 0, 0.1), Vector3.ONE * _random.randf_range(1.2, 1.5), _random.randf() * TAU)
 
 
 func _tree(at: Vector3, size: float) -> void:
-	_stamp(&"bark", at + Vector3(0, 0.93, 0) * size, Vector3(0.3, 1.86, 0.31) * size)
-	_stamp(&"canopy", at + Vector3(0, 2.03, 0) * size, Vector3(2.2, 1.95, 1.78) * size, 0.45)
-	_stamp(&"sunny_leaf", at + Vector3(-0.49, 2.55, 0.1) * size, Vector3(1.36, 1.40, 1.26) * size)
-	_stamp(&"canopy", at + Vector3(0.59, 2.14, 0.42) * size, Vector3(1.44, 1.30, 1.25) * size)
+	var kind: StringName = TREES[_random.randi() % TREES.size()]
+	_stamp(kind, at, Vector3.ONE * size * _random.randf_range(0.88, 1.02), _random.randf() * TAU)
 
 
 func _plant_portrait_garden() -> void:
@@ -165,7 +220,15 @@ func _plant_portrait_garden() -> void:
 		Vector3(0.95, 0, 0.42), Vector3(1.20, 0, 0.12), Vector3(-1.06, 0, -0.3),
 		Vector3(-1.56, 0, -0.48), Vector3(0.86, 0, -0.96), Vector3(-0.5, 0, -1.53),
 	]:
-		_border_plant(plant)
+		_low_plant(plant)
+	# Grass and a few flowers around Camiel, keeping clear of the dog and the ball.
+	for index in range(70):
+		var at := Vector3(_random.randf_range(-3.2, 3.2), 0.0, _random.randf_range(-4.5, 2.2))
+		if Vector2(at.x, at.z).length() < 1.15:
+			continue
+		_stamp(&"grass_tuft", at, Vector3.ONE * _random.randf_range(0.9, 1.4), _random.randf() * TAU)
+		if _random.randf() < 0.18:
+			_stamp(FLOWERS[_random.randi() % FLOWERS.size()], at + Vector3(0.12, 0, 0.08), Vector3.ONE * 1.35, _random.randf() * TAU)
 
 
 func _hang_pennants() -> void:
@@ -190,16 +253,37 @@ func _pennant_line(x: float, z: float) -> Vector3:
 	return Vector3(x, 1.56 + 0.107 * x * x, z)
 
 
-func _border_plant(at: Vector3) -> void:
-	var shade: StringName = &"stone" if _random.randf() < 0.29 else &"shrub"
-	var size := _random.randf_range(0.29, 0.58)
-	_stamp(shade, at + Vector3.UP * size * 0.23, Vector3(size, size * 0.65, size * 0.72), _random.randf() * TAU)
-	if shade == &"stone":
+## Close to the portrait camera: only low plants, so nothing hides Camiel or the ball.
+func _low_plant(at: Vector3) -> void:
+	var yaw := _random.randf() * TAU
+	if _random.randf() < 0.4:
+		_stamp(&"fern", at, Vector3.ONE * _random.randf_range(0.6, 0.85), yaw)
 		return
+	var flower: StringName = FLOWERS[_random.randi() % FLOWERS.size()]
 	for index in range(3):
-		var bloom: StringName = [&"cream", &"flower", &"lilac"][(chapter + index) % 3]
-		var offset := Vector3(_random.randf_range(-0.23, 0.23), _random.randf_range(0.16, 0.29), _random.randf_range(-0.20, 0.20))
-		_stamp(bloom, at + offset, Vector3(0.14, 0.08, 0.14))
+		var offset := Vector3(_random.randf_range(-0.18, 0.18), 0.0, _random.randf_range(-0.15, 0.15))
+		_stamp(flower, at + offset, Vector3.ONE * _random.randf_range(1.2, 1.45), _random.randf() * TAU)
+	_stamp(&"grass_tuft", at, Vector3.ONE * 1.1, yaw)
+
+
+func _border_plant(at: Vector3) -> void:
+	var yaw := _random.randf() * TAU
+	var pick := _random.randf()
+	if pick < 0.16:
+		_stamp(&"rock", at, Vector3.ONE * _random.randf_range(0.55, 1.0), yaw)
+	elif pick < 0.38:
+		_stamp(&"bush_round", at, Vector3.ONE * _random.randf_range(0.6, 0.95), yaw)
+	elif pick < 0.52:
+		_stamp(&"bush_flowering", at, Vector3.ONE * _random.randf_range(0.6, 0.9), yaw)
+	elif pick < 0.70:
+		_stamp(&"fern", at, Vector3.ONE * _random.randf_range(0.8, 1.15), yaw)
+	else:
+		# A small group of one kind of flower with a tuft of grass.
+		var flower: StringName = FLOWERS[(chapter + _random.randi()) % FLOWERS.size()]
+		for index in range(3):
+			var offset := Vector3(_random.randf_range(-0.2, 0.2), 0.0, _random.randf_range(-0.18, 0.18))
+			_stamp(flower, at + offset, Vector3.ONE * _random.randf_range(1.2, 1.55), _random.randf() * TAU)
+		_stamp(&"grass_tuft", at, Vector3.ONE * 1.2, yaw)
 
 
 func _build_fence() -> void:
@@ -412,3 +496,31 @@ func _flush_meshes() -> void:
 		if kind == &"paving" or kind == &"paving_light":
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
+
+
+## A lesson room (a garden with Ground and Walls) grows with half_extent, so
+## chapter-2 lessons can use a bigger field. Runs headless too: walls matter.
+func _fit_room() -> void:
+	var ground := get_node_or_null("Ground")
+	var walls := get_node_or_null("Walls")
+	if ground == null or walls == null or is_equal_approx(half_extent, 6.0):
+		return
+	var span := 2.0 * half_extent
+	var ground_shape := (ground.get_node("CollisionShape3D") as CollisionShape3D)
+	ground_shape.shape = BoxShape3D.new()
+	(ground_shape.shape as BoxShape3D).size = Vector3(span, 1.0, span)
+	var ground_mesh := ground.get_node("Mesh") as MeshInstance3D
+	var box := BoxMesh.new()
+	box.size = Vector3(span, 1.0, span)
+	ground_mesh.mesh = box
+	for wall: StaticBody3D in walls.get_children():
+		var shape := wall.get_node("CollisionShape3D") as CollisionShape3D
+		var along_x := absf(wall.position.z) > absf(wall.position.x)
+		var size := Vector3(span, 3.0, 0.5) if along_x else Vector3(0.5, 3.0, span)
+		shape.shape = BoxShape3D.new()
+		(shape.shape as BoxShape3D).size = size
+		if along_x:
+			wall.position.z = signf(wall.position.z) * half_extent
+		else:
+			wall.position.x = signf(wall.position.x) * half_extent
+

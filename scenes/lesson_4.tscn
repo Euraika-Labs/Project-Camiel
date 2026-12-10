@@ -49,7 +49,7 @@ painted = true
 unique_name_in_owner = true
 
 [node name="Count1" type="Area3D" parent="CountGroup" unique_id=423539661 instance=ExtResource("7_xi5qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.5, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.5, 1.2)
 script = ExtResource("8_a03fn")
 task_id = "count_1"
 target_color = Color(0.55, 0.36, 0.72, 1)
@@ -57,7 +57,7 @@ shape_kind = "sphere"
 painted = true
 
 [node name="Count2" type="Area3D" parent="CountGroup" unique_id=1243617365 instance=ExtResource("7_xi5qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.5, 1.9)
 script = ExtResource("8_a03fn")
 task_id = "count_2"
 target_color = Color(0.55, 0.36, 0.72, 1)
@@ -65,9 +65,18 @@ shape_kind = "sphere"
 painted = true
 
 [node name="Count3" type="Area3D" parent="CountGroup" unique_id=1157315561 instance=ExtResource("7_xi5qo")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.5, 1.9)
 script = ExtResource("8_a03fn")
 task_id = "count_3"
+target_color = Color(0.55, 0.36, 0.72, 1)
+shape_kind = "sphere"
+painted = true
+
+
+[node name="Count4" type="Area3D" parent="CountGroup" unique_id=1157315562 instance=ExtResource("7_xi5qo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0.5, 1.2)
+script = ExtResource("8_a03fn")
+task_id = "count_4"
 target_color = Color(0.55, 0.36, 0.72, 1)
 shape_kind = "sphere"
 painted = true

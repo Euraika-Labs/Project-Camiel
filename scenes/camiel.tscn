@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/camiel_controller.gd" id="1_c7np5"]
 
-[ext_resource type="PackedScene" path="res://assets/characters/camiel/camiel.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/characters/berner_lowpoly/berner_lowpoly.glb" id="2_model"]
 [ext_resource type="Script" path="res://scripts/characters/camiel_visual.gd" id="3_visual"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dai7t"]
@@ -25,7 +25,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
 shape = SubResource("CapsuleShape3D_dai7t")
 
 [node name="HeadCollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.94, -0.30)
+position = Vector3(0, 0.86, -0.5)
 shape = SubResource("SphereShape3D_head")
 
 [node name="Visual" type="Node3D" parent="."]

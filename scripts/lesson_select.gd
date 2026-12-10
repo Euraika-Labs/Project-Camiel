@@ -33,7 +33,12 @@ const MAIN_MENU_PATH := "res://scenes/main_menu.tscn"
 # ── Private state ────────────────────────────────────────────────
 
 var _transitioning := false
+## Every lesson card, in lesson order; only the open chapter's cards are shown.
 var _buttons: Array[Button] = []
+## The cards of the chapter on screen, which the arrow keys move between.
+var _shown: Array[Button] = []
+var _chapter_tabs: Array[Button] = []
+var _chapter := 0
 
 
 # ── Lifecycle ────────────────────────────────────────────────────
@@ -41,14 +46,19 @@ var _buttons: Array[Button] = []
 func _ready() -> void:
 	VoiceManager.bind_scene(self, "lesson_select")
 	_build_buttons()
+	_build_chapter_tabs()
+	_chapter = _start_chapter()
+	_show_chapter(_chapter, false)
 	_refresh_progress()
 	ProgressTracker.progress_changed.connect(_refresh_progress)
 	ScreenLayout.layout_changed.connect(_layout_screen)
+	# The scroll window's height follows every window size, not only rotation.
+	get_viewport().size_changed.connect(func() -> void: _layout_screen(ScreenLayout.portrait))
 	_layout_screen(ScreenLayout.portrait)
 	%BackButton.pressed.connect(_on_back_button_pressed)
 	%CelebrationButton.pressed.connect(_on_lesson_button_pressed.bind(LESSON_CATALOG.CELEBRATION_PATH))
-	if not _buttons.is_empty():
-		_buttons[0].grab_focus()
+	if not _shown.is_empty():
+		_shown[0].grab_focus()
 
 
 # ── Internal helpers ─────────────────────────────────────────────
@@ -72,15 +82,78 @@ func _build_buttons() -> void:
 		var illustration: TextureRect = button.get_node("%Illustration")
 		illustration.texture = load(String(lesson["preview"])) as Texture2D
 		grid.add_child(button)
-		button.pressed.connect(_on_lesson_button_pressed.bind(String(lesson["path"])))
+		button.pressed.connect(_on_lesson_card_pressed.bind(button, String(lesson["path"])))
 		_buttons.append(button)
+
+
+## One tab per chapter, on its own row above the cards.
+func _build_chapter_tabs() -> void:
+	var tabs := HBoxContainer.new()
+	tabs.name = "ChapterTabs"
+	tabs.add_theme_constant_override("separation", 12)
+	var group := ButtonGroup.new()
+	for chapter in LESSON_CATALOG.CHAPTERS.size():
+		var tab := Button.new()
+		tab.name = "Chapter%dTab" % (chapter + 1)
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 18)
+		# The open chapter reads as a dark green tab with white text, like the
+		# "Afgerond" badge; the other tab stays a light card.
+		var chosen := StyleBoxFlat.new()
+		chosen.bg_color = Color(0.13, 0.30, 0.23)
+		chosen.set_corner_radius_all(26)
+		for state in ["pressed", "hover_pressed"]:
+			tab.add_theme_stylebox_override(state, chosen)
+		for state in ["font_pressed_color", "font_hover_pressed_color"]:
+			tab.add_theme_color_override(state, Color.WHITE)
+		tab.pressed.connect(_on_chapter_tab_pressed.bind(chapter))
+		tabs.add_child(tab)
+		_chapter_tabs.append(tab)
+	var content: Node = %LessonScroll.get_parent()
+	content.add_child(tabs)
+	content.move_child(tabs, %LessonScroll.get_index())
+
+
+## Opens the chapter that holds the next lesson to play.
+func _start_chapter() -> int:
+	var next := LESSON_CATALOG.next_unfinished_index(ProgressTracker.completed_lesson_ids())
+	return LESSON_CATALOG.chapter_of(next) if next >= 0 else 0
+
+
+func _show_chapter(chapter: int, focus_first := true) -> void:
+	_chapter = chapter
+	_shown.clear()
+	for index in _buttons.size():
+		var inside := LESSON_CATALOG.chapter_of(index) == chapter
+		_buttons[index].visible = inside
+		if inside:
+			_shown.append(_buttons[index])
+	for tab_index in _chapter_tabs.size():
+		_chapter_tabs[tab_index].set_pressed_no_signal(tab_index == chapter)
+	%LessonScroll.scroll_vertical = 0
+	_wire_focus_order()
+	if focus_first and not _shown.is_empty():
+		_shown[0].grab_focus()
+
+
+func _on_chapter_tab_pressed(chapter: int) -> void:
+	if chapter != _chapter:
+		_show_chapter(chapter)
 
 
 func _refresh_progress() -> void:
 	var completed := ProgressTracker.completed_lesson_ids()
-	for button: Button in _buttons:
+	for index in _buttons.size():
+		var button := _buttons[index]
 		button.completed = completed.has(String(button.name))
-		button.accessibility_description = "Afgerond" if button.completed else ""
+		var unlocked := LESSON_CATALOG.is_unlocked(index, completed)
+		button.locked_text = "" if unlocked else "Je moet eerst les %d afmaken." % LESSON_CATALOG.required_lesson_number(index)
+		if not unlocked:
+			button.accessibility_description = "Op slot. " + button.locked_text
+		else:
+			button.accessibility_description = "Afgerond" if button.completed else ""
 	%ProgressSummary.text = "%d van %d afgerond" % [completed.size(), LESSONS.size()]
 	%ProgressSummary.visible = not completed.is_empty()
 	var celebration: Button = %CelebrationButton
@@ -100,9 +173,23 @@ func _layout_screen(portrait: bool) -> void:
 	elif ScreenLayout.short_landscape:
 		card_size.y = 172.0
 		photo_height = 86.0
+	for chapter in _chapter_tabs.size():
+		var info: Dictionary = LESSON_CATALOG.CHAPTERS[chapter]
+		# Two short lines fit a narrow phone; one line reads easier on a wide screen.
+		_chapter_tabs[chapter].text = "%s%s%s" % [info["title"], "
+" if portrait else " · ", info["subtitle"]]
+		_chapter_tabs[chapter].custom_minimum_size = Vector2(0, 60 if portrait else 50)
 	for button: Button in _buttons:
 		button.custom_minimum_size = card_size
 		button.get_node("%Photo").custom_minimum_size.y = photo_height
+	# The grid scrolls inside whatever height is left between heading and footer.
+	var columns: int = %LessonGrid.columns
+	var footer_room := (104.0 if ScreenLayout.short_landscape else 90.0)
+	var tabs_room := (60.0 if portrait else 50.0) + 16.0
+	var free_height := get_viewport_rect().size.y - 36.0 - 58.0 - tabs_room - footer_room - 2.0 * 16.0 - 8.0
+	%LessonScroll.custom_minimum_size = Vector2(
+		columns * card_size.x + (columns - 1) * 20.0 + 18.0,
+		maxf(card_size.y, free_height))
 	var footer_height := 104.0 if ScreenLayout.short_landscape else 90.0
 	%BackButton.custom_minimum_size.y = footer_height
 	%CelebrationButton.custom_minimum_size.y = footer_height
@@ -111,7 +198,8 @@ func _layout_screen(portrait: bool) -> void:
 
 ## Arrows follow the visible rows. Tab visits every card and the exit.
 func _wire_focus_order() -> void:
-	var total := _buttons.size()
+	var cards := _shown
+	var total := cards.size()
 	var columns: int = %LessonGrid.columns
 	var back: Button = %BackButton
 	var celebration: Button = %CelebrationButton
@@ -119,26 +207,32 @@ func _wire_focus_order() -> void:
 		return
 	var final_button := celebration if celebration.visible else back
 	for i in total:
-		var button := _buttons[i]
+		var button := cards[i]
 		var is_left_edge := i % columns == 0
 		var is_right_edge := i % columns == columns - 1 or i == total - 1
-		button.focus_neighbor_left = button.get_path_to(button if is_left_edge else _buttons[i - 1])
-		button.focus_neighbor_right = button.get_path_to(button if is_right_edge else _buttons[i + 1])
-		button.focus_neighbor_top = button.get_path_to(_buttons[i - columns] if i >= columns else button)
+		button.focus_neighbor_left = button.get_path_to(button if is_left_edge else cards[i - 1])
+		button.focus_neighbor_right = button.get_path_to(button if is_right_edge else cards[i + 1])
+		var tab := _chapter_tabs[_chapter] if _chapter < _chapter_tabs.size() else button
+		button.focus_neighbor_top = button.get_path_to(cards[i - columns] if i >= columns else tab)
 		var bottom := celebration if celebration.visible and i % columns > 0 else back
-		button.focus_neighbor_bottom = button.get_path_to(_buttons[i + columns] if i + columns < total else bottom)
-		button.focus_previous = button.get_path_to(final_button if i == 0 else _buttons[i - 1])
-		button.focus_next = button.get_path_to(back if i == total - 1 else _buttons[i + 1])
-	back.focus_neighbor_top = back.get_path_to(_buttons[maxi(0, total - columns)])
-	back.focus_neighbor_bottom = back.get_path_to(_buttons[0])
-	back.focus_previous = back.get_path_to(_buttons.back())
-	back.focus_next = back.get_path_to(celebration if celebration.visible else _buttons[0])
+		button.focus_neighbor_bottom = button.get_path_to(cards[i + columns] if i + columns < total else bottom)
+		button.focus_previous = button.get_path_to(final_button if i == 0 else cards[i - 1])
+		button.focus_next = button.get_path_to(back if i == total - 1 else cards[i + 1])
+	back.focus_neighbor_top = back.get_path_to(cards[maxi(0, total - columns)])
+	back.focus_neighbor_bottom = back.get_path_to(cards[0])
+	back.focus_previous = back.get_path_to(cards.back())
+	back.focus_next = back.get_path_to(celebration if celebration.visible else cards[0])
 	back.focus_neighbor_right = back.get_path_to(final_button)
 	celebration.focus_previous = celebration.get_path_to(back)
-	celebration.focus_next = celebration.get_path_to(_buttons[0])
+	celebration.focus_next = celebration.get_path_to(cards[0])
 	celebration.focus_neighbor_left = celebration.focus_previous
-	celebration.focus_neighbor_top = celebration.get_path_to(_buttons.back())
+	celebration.focus_neighbor_top = celebration.get_path_to(cards.back())
 	celebration.focus_neighbor_bottom = celebration.focus_next
+	for tab_index in _chapter_tabs.size():
+		var tab := _chapter_tabs[tab_index]
+		tab.focus_neighbor_bottom = tab.get_path_to(cards[0])
+		tab.focus_neighbor_left = tab.get_path_to(_chapter_tabs[maxi(0, tab_index - 1)])
+		tab.focus_neighbor_right = tab.get_path_to(_chapter_tabs[mini(_chapter_tabs.size() - 1, tab_index + 1)])
 
 
 # ── Signal handlers ──────────────────────────────────────────────
@@ -146,6 +240,25 @@ func _wire_focus_order() -> void:
 ## The same one-shot guard and deferred scene change the two shipped screens
 ## use (D-15). target_path comes from the table entry this button was built
 ## from, bound at connection time.
+## A locked card explains itself instead of opening its lesson.
+func _on_lesson_card_pressed(button: Button, target_path: String) -> void:
+	if button.is_locked():
+		_nudge_locked(button)
+		return
+	_on_lesson_button_pressed(target_path)
+
+
+func _nudge_locked(button: Button) -> void:
+	VoiceManager.play("locked")
+	# Shake the picture and the lock inside the card (the card's own layout stays put).
+	var shake := button.create_tween().set_parallel(false)
+	for part: Control in [button.get_node("%Illustration"), button.get_node("%LockOverlay")]:
+		part.position.x = 0.0
+	for offset: float in [-7.0, 7.0, -4.0, 0.0]:
+		shake.tween_property(button.get_node("%Illustration"), "position:x", offset, 0.06)
+		shake.parallel().tween_property(button.get_node("%LockOverlay"), "position:x", offset, 0.06)
+
+
 func _on_lesson_button_pressed(target_path: String) -> void:
 	if _transitioning:
 		return

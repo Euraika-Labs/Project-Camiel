@@ -1,5 +1,24 @@
 # Changelog
 
+## [Ongepubliceerd]
+
+- Camiel is nu een Berner sennenhond met een groene halsband met zijn naam. Zijn ogen kijken mee als hij draait en in rust hijgt hij.
+- Op het titelscherm speelt Camiel een lange animatie: hij kantelt zijn kopje, maakt een speelbuiging, gaat liggen en staat weer op.
+- Na **Spelen** springt Camiel eerst blij en opent daarna het menu.
+- De tuin heeft nieuwe bomen, struiken, varens, bloemen en gras. Het licht is zonniger, met zachtere schaduwen en helderdere kleuren.
+- Camiel is zachter en ronder, met tenen aan zijn voeten en een pluimstaart.
+- Camiel heeft echte vacht: twaalf haarlagen (shell fur) over één doorlopende huid, met lang haar op de staart, borst en oren en kort haar op de snuit. De kleuren zwart, roestbruin en wit lopen natuurlijk in elkaar over, en de dunne staart staat blij omhoog in een natuurlijke boog.
+- Camiel beweegt realistischer: lopen is een losse, natuurlijke draf waarbij de diagonale poten samen gaan, de voorpootjes opvouwen en de pootjes tijdens het steunen stil op de grond staan, in de pas met zijn snelheid. Oren en staart veren echt na. Stilstaand ademt hij, kijkt hij rond en kwispelt hij; een sprong gaat in fases van afzetten tot landen.
+- Hoofdstuk 2 speelt op een groter veld (18 bij 18 meter). In de even lessen van hoofdstuk 2 regent het: je ziet en hoort de regen, de grond wordt nat en Camiel wordt doorweekt. Modderpoelen maken hem 3 seconden trager en modderig. Onder een houten afdakje met pannendak druk je op E (of tik je op Schudden) om hem zich droog te laten schudden.
+- Er zijn nu 50 lessen in twee hoofdstukken. Hoofdstuk 1 (les 1–25, makkelijk) oefent tellen tot vijf, terugtellen, de raket, het stoplicht, groot en klein en gekleurde vormen, en sluit af met een eindles. Hoofdstuk 2 (les 26–50, moeilijker) gaat tot tien, met even en oneven getallen, kleur- en vormpatronen, oranje en paars, vijf maten en een grote finale. Elke nieuwe les heeft een eigen gesproken uitleg.
+- De leskeuze heeft een tabblad per hoofdstuk en opent op het hoofdstuk van je volgende les. Lessen met veel telstenen tonen kleinere telrondjes.
+- Lessen gaan één voor één open. Een les op slot toont een wazig beeld en de tekst *Je moet eerst les … afmaken*. De leskeuze scrollt.
+- Het tuinfeest gaat open na alle 50 lessen.
+- Camiel wisselt zijn complimenten af (Super!, Knap gedaan!, Top! …) en zegt nooit twee keer na elkaar hetzelfde.
+- Les 4 telt nu tot vier, les 7 en 11 tellen tot vijf.
+- Camiel spreekt nu met een rustige Vlaamse mannenstem (rdh) in plaats van de vrouwenstem.
+- Camiels bek beweegt mee met wat hij zegt, in de lessen en op het titelscherm. De mondbeweging volgt de luidheid van elke opname (`speech_nl/mouth.json`).
+
 ## [alpha-v0.0.45] — werkversie
 
 - Camiel heeft een nieuw 3D-model met vloeiende poten, hangoren, een ivoorkleurige bles en een gebogen groene halsdoek. Tijdens het spelen bewegen zijn oren mee en in rust knippert hij met zijn ogen.

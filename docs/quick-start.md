@@ -53,13 +53,15 @@ Kies je je eerste les rechtstreeks via **Lessen**, dan doet de joystick het slep
 
 In de vormen- en tellessen staat bovenaan welke vorm of welk getal je zoekt. Bij het volgende voorwerp zie je hetzelfde pictogram. Het bordje in een telles toont het cijfer en de bijbehorende telstippen. Raak je per ongeluk een ander doel, dan licht het juiste doel op en noemt Camiel het opnieuw. **Luister** herhaalt die stap.
 
-In de twee kleurenlessen mag je de kleuren en telstenen in je eigen volgorde vinden. Camiel zegt welke kleur je hebt gevonden en telt de stenen hardop. Bovenaan vullen de drie telplekken zich van links naar rechts. **Luister** noemt de kleuren die je nog zoekt en zegt het als er nog telstenen liggen.
+In de twee kleurenlessen mag je de kleuren en telstenen in je eigen volgorde vinden. Camiel zegt welke kleur je hebt gevonden en telt de stenen hardop. Bovenaan vullen de telplekken zich van links naar rechts; sommige lessen tellen tot vier of vijf. **Luister** noemt de kleuren die je nog zoekt en zegt het als er nog telstenen liggen.
 
 Tijdens pauze staat de lestijd stil. Escape sluit eerst het pauzepaneel. Muziek, effecten, stemvolume en hoog contrast worden lokaal bewaard.
 
-Elke leskaart toont een beeld uit het speelveld. Een vinkje en het label **Afgerond** geven aan dat je die les al hebt uitgespeeld. Op een staand scherm verschijnen de leskaarten in twee kolommen. Het spel past de indeling aan wanneer je het scherm draait.
+Elke leskaart toont een beeld uit het speelveld. Een vinkje en het label **Afgerond** geven aan dat je die les al hebt uitgespeeld. Op een staand scherm verschijnen de leskaarten in twee kolommen. Het spel past de indeling aan wanneer je het scherm draait. Er zijn 50 lessen in twee hoofdstukken. Hoofdstuk 2 speelt op een groter veld, en in de even lessen van hoofdstuk 2 regent het. Loop je door een modderpoel, dan word je modderig en loop je 3 seconden trager. Druk op **E** om Camiel zich droog te laten schudden; onder een afdakje verschijnt ook de knop **Schudden (E)**, en daar blijft hij droog. Kies bovenaan **Hoofdstuk 1 · Makkelijk** (les 1–25) of **Hoofdstuk 2 · Moeilijker** (les 26–50); binnen een hoofdstuk scrol je door de kaarten. De leskeuze opent op het hoofdstuk van je volgende les.
 
-Na de laatste ontbrekende les verschijnt **Naar het tuinfeest**. Je mag de zes lessen in je eigen volgorde spelen. Als je ze alle zes hebt afgerond, kun je het feest ook openen vanuit de leskeuze. Kies op het tuinfeest **Vier mee** om Camiels sprongen en de confetti opnieuw af te spelen.
+Een les gaat open zodra je de les ervoor hebt afgerond. Een les die nog op slot zit, toont een wazig beeld met een slotje en de tekst *Je moet eerst les … afmaken*. Een afgeronde les kun je altijd opnieuw spelen.
+
+Na de laatste ontbrekende les verschijnt **Naar het tuinfeest**. Als je alle 50 lessen hebt afgerond, kun je het feest ook openen vanuit de leskeuze. Kies op het tuinfeest **Vier mee** om Camiels sprongen en de confetti opnieuw af te spelen.
 
 Na de intro leidt de bovenste knop direct naar een les. Na elke les leidt die knop naar de volgende onafgeronde les zolang er nog lessen over zijn. Enter kiest dezelfde route. Laat een ingedrukte looppijl eerst los als je met die pijl een andere knop wilt kiezen. **Kies een les** en **Nog een keer** blijven beschikbaar op het eindscherm. Vanuit het hoofdmenu kun je ook de intro herhalen en het vrijgespeelde tuinfeest bezoeken.
 

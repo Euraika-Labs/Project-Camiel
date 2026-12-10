@@ -73,6 +73,42 @@ script = ExtResource("3_icon")
 icon_kind = "check"
 icon_color = Color(1, 0.97, 0.87, 1)
 
+[node name="LockOverlay" type="ColorRect" parent="Content/Photo"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.11, 0.19, 0.16, 0.38)
+
+[node name="LockContent" type="VBoxContainer" parent="Content/Photo/LockOverlay"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_right = -10.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="LockIcon" type="Control" parent="Content/Photo/LockOverlay/LockContent"]
+custom_minimum_size = Vector2(40, 44)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("3_icon")
+icon_kind = "lock"
+icon_color = Color(1, 0.97, 0.87, 1)
+
+[node name="LockLabel" type="Label" parent="Content/Photo/LockOverlay/LockContent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.97, 0.87, 1)
+theme_override_colors/font_outline_color = Color(0.11, 0.19, 0.16, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 19
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Description" type="HBoxContainer" parent="Content"]
 layout_mode = 2
 mouse_filter = 2

@@ -89,7 +89,25 @@ func _check(condition: bool, description: String) -> void:
 
 
 func _check_scene_bindings() -> void:
-	var scenes := {"title_screen": "title", "main_menu": "main_menu", "lesson_select": "lesson_select", "intro_level": "intro", "lesson_1": "lesson_1", "lesson_2": "lesson_2", "lesson_3": "lesson_3", "lesson_4": "lesson_4", "lesson_5": "lesson_5", "lesson_6": "lesson_6"}
+	var scenes := {"title_screen": "title", "main_menu": "main_menu", "lesson_select": "lesson_select", "intro_level": "intro", "lesson_1": "lesson_1", "lesson_2": "lesson_2", "lesson_3": "lesson_3", "lesson_4": "lesson_4", "lesson_5": "lesson_5", "lesson_6": "lesson_6", "lesson_7": "lesson_7", "lesson_19": "lesson_19", "lesson_25": "lesson_25", "lesson_46": "lesson_46", "lesson_50": "lesson_50"}
+	# Every lesson in the table, and every ordered goal it can name, has a spoken clip.
+	var catalog := preload("res://scripts/lesson_catalog.gd")
+	for lesson: Dictionary in catalog.LESSONS:
+		_check(_voice.has_cue(String(lesson["id"])), "Lesson %s has no spoken introduction" % lesson["id"])
+	for goal_id: String in catalog.ORDERED_PROMPTS:
+		_check(_voice.has_cue("goal_" + goal_id), "Goal %s has no spoken prompt" % goal_id)
+	for count in range(1, 11):
+		_check(_voice.has_cue("counted_%d" % count), "Counting stone %d has no spoken number" % count)
+	var praise := {}
+	for i in 20:
+		var cue: String = _voice.praise_cue()
+		_check(not praise.has("last") or praise["last"] != cue, "Praise never repeats twice in a row")
+		praise["last"] = cue
+		praise[cue] = true
+	_check(praise.size() >= 6, "Praise varies over several lines")
+	for cue in ["rain_start", "mud", "shake_dry", "shake_hint"]:
+		_check(_voice.has_cue(cue), "Weather line %s has no recording" % cue)
+	_check(_voice.has_cue("locked"), "A locked lesson card has no spoken explanation")
 	for scene_name: String in scenes:
 		var packed := load("res://scenes/" + scene_name + ".tscn") as PackedScene
 		var scene := packed.instantiate()
@@ -192,7 +210,7 @@ func _check_shape_guidance(scene: Node) -> void:
 	scene.get_node("TriangleTarget").rejected.emit()
 	_check(spoken == ["goal_circle"], "Repeated wrong guesses must not restart help for the same shape")
 	scene._on_task_completed("circle")
-	_check(_voice.current_cue == "correct", "Accepted target speaks feedback")
+	_check(_voice.current_cue.begins_with("correct"), "Accepted target speaks feedback")
 	var deadline := Time.get_ticks_msec() + 4000
 	while _voice.current_cue != "goal_square" and Time.get_ticks_msec() < deadline:
 		await process_frame

@@ -8,7 +8,7 @@ Camiel is opgebouwd als Nederlandstalig 3D-spel in Godot 4.7.2 met Compatibility
 |---|---|---|
 | Intro en lessen | Intro, zes lessen met gesproken begeleiding en een herhaalbaar tuinfeest | De volledige route doorlopen in Windows en Chrome met geautomatiseerde invoer in alpha-v0.0.44 |
 | Voortgang | Lokale lesafrondingen met sterren, tijd en datum | In alpha-v0.0.44 de zes resultaten teruggelezen na een herstart in Windows en na herladen in Chrome |
-| Camiel | Vernieuwd 3D-model met knipperen en bewegende hangoren | Het portret is getest in Windows en Chrome. Lopen, springen en landen zijn getest in Windows |
+| Camiel | Zacht Berner-model met meekijkende ogen, hijgen en naslingerende hangoren | Portret, lopen, springen en landen zijn getest in Windows; Chrome en mobiel nog niet |
 | Toegankelijkheid | Leesbare themakleuren en instelling voor hoog contrast | Gemeten kleurparen en live themaprobe; geen volledige WCAG-conformiteitsclaim |
 | Nederlandse spraak | Gebundelde instructies en feedback, eigen volumebus | Audiobus en assetprobes; luisteren op doelapparaten apart |
 | Touch | Proportionele joystick, gelijktijdig springen, vrijgeven en focusverlies | Inputprobes in intro en alle lessen; fysiek touchscreen open |

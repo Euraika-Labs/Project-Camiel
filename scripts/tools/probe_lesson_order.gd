@@ -55,7 +55,8 @@ const LESSON_SELECT_SCRIPT_PATH := "res://scripts/lesson_select.gd"
 
 ## How many lessons this milestone promises a child (LESSON-06), stated so the
 ## closing case cannot silently check a shorter table than the screen offers.
-const EXPECTED_LESSON_COUNT := 6
+const EXPECTED_LESSON_COUNT := 50
+const LESSON_CATALOG := preload("res://scripts/lesson_catalog.gd")
 
 ## The least two lesson colours may differ and still be two colours rather than
 ## two shades of one. Measured as the straight-line distance between the two
@@ -119,7 +120,10 @@ func _initialize() -> void:
 	await _case_lesson_6_order_enforced()
 	if _failed:
 		return
-	# Last, deliberately: it reads what the five cases above actually wrote.
+	await _case_data_lessons_complete()
+	if _failed:
+		return
+	# Last, deliberately: it reads what the cases above actually wrote.
 	await _case_all_lessons_on_disk()
 	if _failed:
 		return
@@ -285,7 +289,7 @@ func _open_lesson(case_name: String, scene_path: String) -> Dictionary:
 ## regression in that rule should fail both lessons' cases. Iterating the
 ## counting group rather than naming three nodes keeps this helper correct if a
 ## lesson ever counts to a different number.
-func _colour_count_targets(case_name: String, lesson: Node, first_name: String, second_name: String) -> Dictionary:
+func _colour_count_targets(case_name: String, lesson: Node, first_name: String, second_name: String, expected_count := 3) -> Dictionary:
 	var first: Area3D = lesson.get_node_or_null("%%%s" % first_name)
 	if first == null:
 		_fail(case_name, "%s has no %%%s" % [lesson.name, first_name])
@@ -304,8 +308,8 @@ func _colour_count_targets(case_name: String, lesson: Node, first_name: String, 
 		var area := child as Area3D
 		if area != null:
 			counts.append(area)
-	if counts.size() != 3:
-		_fail(case_name, "%%CountGroup holds %d counting targets, expected 3 -- counting to three means three objects" % counts.size())
+	if counts.size() != expected_count:
+		_fail(case_name, "%%CountGroup holds %d counting targets, expected %d -- counting to N means N objects" % [counts.size(), expected_count])
 		return {}
 
 	return {"first": first, "second": second, "counts": counts}
@@ -605,7 +609,11 @@ func _watch_ordered_targets(targets: Array[Area3D]) -> void:
 ## Takes the character right off every target and waits for the area exits to
 ## register, so the next teleport is a genuine fresh entry.
 func _park(camiel: CharacterBody3D) -> void:
-	camiel.teleport_to(PARKING_SPOT)
+	# Chapter-2 fields are bigger and use the old parking spot for targets;
+	# park in their empty corner instead.
+	var room := camiel.get_parent().get_node_or_null("LessonRoom")
+	var half_extent: float = float(room.get("half_extent")) if room != null else 6.0
+	camiel.teleport_to(PARKING_SPOT if half_extent <= 6.0 else Vector3(half_extent - 1.0, 0.1, half_extent - 1.0))
 	for _i in range(10):
 		await physics_frame
 
@@ -1531,12 +1539,12 @@ func _case_lesson_4_any_order() -> void:
 	if _failed:
 		return
 
-	# --- Order 1: yellow, the three counting objects, then green. ---
+	# --- Order 1: yellow, the four counting objects, then green. ---
 	var entries_before := _disk_entry_count()
 	var first: Dictionary = await _open_lesson(case_name, LESSON_4_PATH)
 	if _failed:
 		return
-	var first_targets := _colour_count_targets(case_name, first["lesson"], "YellowTarget", "GreenTarget")
+	var first_targets := _colour_count_targets(case_name, first["lesson"], "YellowTarget", "GreenTarget", 4)
 	if _failed:
 		return
 
@@ -1561,7 +1569,8 @@ func _case_lesson_4_any_order() -> void:
 		[pair[0], "Stap: 1 / 3"],
 		[counts[0], "Stap: 1 / 3"],
 		[counts[1], "Stap: 1 / 3"],
-		[counts[2], "Stap: 2 / 3"],
+		[counts[2], "Stap: 1 / 3"],
+		[counts[3], "Stap: 2 / 3"],
 		[pair[1], "Stap: 3 / 3"],
 	]
 	if not await _drive_touch_sequence(case_name, first, first_targets, first_sequence, "lesson_4", 3):
@@ -1581,7 +1590,7 @@ func _case_lesson_4_any_order() -> void:
 	var second: Dictionary = await _open_lesson(case_name, LESSON_4_PATH)
 	if _failed:
 		return
-	var second_targets := _colour_count_targets(case_name, second["lesson"], "YellowTarget", "GreenTarget")
+	var second_targets := _colour_count_targets(case_name, second["lesson"], "YellowTarget", "GreenTarget", 4)
 	if _failed:
 		return
 	var second_counts: Array[Area3D] = second_targets["counts"]
@@ -1589,6 +1598,7 @@ func _case_lesson_4_any_order() -> void:
 		[second_targets["second"], "Stap: 1 / 3"],
 		[second_counts[2], "Stap: 1 / 3"],
 		[second_counts[0], "Stap: 1 / 3"],
+		[second_counts[3], "Stap: 1 / 3"],
 		[second_targets["first"], "Stap: 2 / 3"],
 		[second_counts[1], "Stap: 3 / 3"],
 	]
@@ -1609,7 +1619,7 @@ func _case_lesson_4_any_order() -> void:
 	var third_lesson: Node = third["lesson"]
 	var third_camiel: CharacterBody3D = third["camiel"]
 	var third_label: Label = third["step_label"]
-	var third_targets := _colour_count_targets(case_name, third_lesson, "YellowTarget", "GreenTarget")
+	var third_targets := _colour_count_targets(case_name, third_lesson, "YellowTarget", "GreenTarget", 4)
 	if _failed:
 		return
 	var third_counts: Array[Area3D] = third_targets["counts"]
@@ -1716,6 +1726,65 @@ func _case_lesson_5_order_enforced() -> void:
 ## its row lands -- and a lesson whose script files its progress under an
 ## identifier the table does not know fails here too, which no per-lesson case
 ## can see because each of those only ever checks its own entry.
+## Plays every data-driven lesson (lesson 7 onward) to its win screen: ordered
+## lessons in their catalog order, colour lessons through every colour and stone.
+func _case_data_lessons_complete() -> void:
+	var case_name := "data_lessons_complete"
+	var played := 0
+	for entry: Dictionary in LESSON_CATALOG.LESSONS:
+		if not entry.has("setup"):
+			continue
+		var lesson_id := String(entry["id"])
+		var opened := await _open_lesson(case_name, String(entry["path"]))
+		if _failed:
+			return
+		var lesson: Node = opened["lesson"]
+		var camiel: CharacterBody3D = opened["camiel"]
+		var hud: CanvasLayer = opened["hud"]
+		var setup: Dictionary = entry["setup"]
+		var wanted: Array[String] = []
+		if setup["mode"] == "ordered":
+			for spec: Dictionary in setup["targets"]:
+				wanted.append(String(spec["id"]))
+		else:
+			for color_id: String in setup["colors"]:
+				wanted.append(color_id)
+			for index in int(setup["stones"]):
+				wanted.append("count_%d" % (index + 1))
+		var by_id: Dictionary = {}
+		for area: Node in lesson.find_children("*", "Area3D", true, false):
+			if "task_id" in area:
+				by_id[String(area.task_id)] = area
+		var targets: Array[Area3D] = []
+		for task_id in wanted:
+			if not by_id.has(task_id):
+				_fail(case_name, "%s has no target for %s" % [lesson_id, task_id])
+				return
+			targets.append(by_id[task_id])
+			(by_id[task_id] as Area3D).task_completed.connect(_on_target_completed_counted)
+		for target in targets:
+			await _park(camiel)
+			if await _touch_target(camiel, target) < 0:
+				_fail(case_name, "%s: touching %s did not register" % [lesson_id, target.task_id])
+				return
+		var frames := 0
+		while not hud.is_win_visible() and frames < 300:
+			await process_frame
+			frames += 1
+		if not hud.is_win_visible():
+			_fail(case_name, "%s did not reach its win screen after all %d targets" % [lesson_id, targets.size()])
+			return
+		lesson.queue_free()
+		await process_frame
+		await process_frame
+		played += 1
+	if played < 18:
+		_fail(case_name, "only %d data-driven lessons were played, 18 wanted" % played)
+		return
+	_cases_run += 1
+	print("PASS %s (%d lessons)" % [case_name, played])
+
+
 func _case_all_lessons_on_disk() -> void:
 	var case_name := "all_lessons_on_disk"
 

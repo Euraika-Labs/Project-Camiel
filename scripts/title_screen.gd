@@ -49,4 +49,9 @@ func _on_play_button_pressed() -> void:
 		return
 	_transitioning = true
 	transition_requested.emit(MAIN_MENU_PATH)
+	# Camiel hops happily before the menu opens. Headless runs draw no
+	# portrait, so play_cheer() returns null and the change stays immediate.
+	var cheer: Tween = $CamielPortrait.play_cheer()
+	if cheer != null:
+		await cheer.finished
 	get_tree().change_scene_to_file.call_deferred(MAIN_MENU_PATH)

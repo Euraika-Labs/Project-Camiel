@@ -2,10 +2,16 @@
 # Godot --path . --script scripts/tools/probe_camiel_model.gd -- --capture-dir=/tmp/camiel-model
 extends SceneTree
 
+## The Berner model is one skinned mesh; its nose tip in model space (Godot
+## axes: +Y up, the dog faces -Z) is followed through the head bone.
+const NOSE_TIP := Vector3(0.0, 0.808, -0.73)
+
 var _failed := false
 var _camiel: CharacterBody3D
 var _visual: Node3D
 var _player: AnimationPlayer
+var _skeleton: Skeleton3D
+var _leg_bone := -1
 var _capture_dir := ""
 
 
@@ -34,6 +40,20 @@ func _key(code: int, pressed: bool) -> void:
 	event.physical_keycode = code
 	event.pressed = pressed
 	Input.parse_input_event(event)
+
+
+## Front-left upper leg swing around the leg's own side axis, relative to rest.
+func _leg_swing() -> float:
+	var rest := _skeleton.get_bone_rest(_leg_bone).basis.get_rotation_quaternion()
+	var pose := _skeleton.get_bone_pose_rotation(_leg_bone)
+	return (rest.inverse() * pose).get_euler().x
+
+
+## World position of the nose tip as the head bone currently poses it.
+func _nose_position() -> Vector3:
+	var head := _skeleton.find_bone("head")
+	var follow := _skeleton.get_bone_global_pose(head) * _skeleton.get_bone_global_rest(head).affine_inverse()
+	return _skeleton.global_transform * (follow * NOSE_TIP)
 
 
 func _capture(label: String) -> void:
@@ -77,8 +97,12 @@ func _run() -> void:
 	_camiel = world.get_node("Camiel")
 	_visual = _camiel.get_node("Visual")
 	_player = _visual.get_node("CamielModel/AnimationPlayer")
-	var leg: Node3D = _visual.find_child("FrontLeft", true, false)
-	_check(leg != null, "Model is missing the animated FrontLeft pivot")
+	var skeletons := _visual.find_children("*", "Skeleton3D", true, false)
+	_check(not skeletons.is_empty(), "Model is missing its skeleton")
+	if not skeletons.is_empty():
+		_skeleton = skeletons[0]
+		_leg_bone = _skeleton.find_bone("leg_front_upper.L")
+	_check(_leg_bone >= 0, "Model is missing the animated front-left leg bone")
 	if _failed:
 		quit(1)
 		return
@@ -92,9 +116,14 @@ func _run() -> void:
 	_key(KEY_W, true)
 	await _frames(14)
 	_check(_visual.animation_state == &"walk", "Forward key must select walk")
-	var pose_a := leg.rotation.x
-	await _frames(10)
-	_check(absf(leg.rotation.x - pose_a) > 0.1, "Walk clip must actually move the leg")
+	# The trot is quick, so follow the leg through a whole stride.
+	var lowest := _leg_swing()
+	var highest := lowest
+	for step in 20:
+		await _frames(1)
+		lowest = minf(lowest, _leg_swing())
+		highest = maxf(highest, _leg_swing())
+	_check(highest - lowest > 0.1, "Walk clip must actually move the leg")
 	_check(_camiel.position.distance_to(start) > 0.3, "Walk must move actor")
 	await _capture("02-walk")
 	_key(KEY_SPACE, true)
@@ -107,9 +136,29 @@ func _run() -> void:
 	await _frames(90)
 	_check(_camiel.is_on_floor(), "Jump must land")
 	_check(_visual.animation_state == &"idle", "Landing must return to idle")
-	_check(absf(leg.rotation.x) < 0.01, "Idle must restore neutral legs after jump")
+	_check(absf(_leg_swing()) < 0.01, "Idle must restore neutral legs after jump")
 	_check(_camiel.get_node("CameraPivot/SpringArm3D/Camera3D").current, "Follow camera must remain current")
 	print("PASS idle -> moving walk -> jump -> landing idle; animated pose restored")
+
+	# Steering left turns the eyes to the dog's left before the body catches up.
+	_key(KEY_W, true)
+	await _frames(10)
+	_key(KEY_A, true)
+	await _frames(6)
+	_check(_visual._eyes != null and _visual._eyes.look_yaw > 0.05, "Eyes must look left while turning left")
+	_key(KEY_A, false)
+	await _frames(60)
+	_check(_visual._eyes == null or absf(_visual._eyes.look_yaw) < 0.05, "Eyes must look ahead again when walking straight")
+	_key(KEY_W, false)
+	await _frames(40)
+	print("PASS eyes follow the turn and settle ahead")
+
+	# The talking jaw sits on the jaw bone and rests closed while nobody speaks.
+	_check(_visual._jaw != null and _visual._jaw._jaw >= 0, "Camiel needs a talking-jaw modifier on the jaw bone")
+	root.get_node("VoiceManager").stop()
+	await _frames(20)
+	_check(_visual._jaw == null or _visual._jaw.open_amount < 0.01, "The jaw must close when Camiel is silent")
+	print("PASS talking jaw is attached and rests closed")
 
 	_camiel.rotation.y = 0
 	_camiel.teleport_to(Vector3(0, 0, -4.8))
@@ -117,9 +166,7 @@ func _run() -> void:
 	await _frames(70)
 	_key(KEY_W, false)
 	_check(_visual.animation_state == &"idle", "A blocked dog must stop its walk cycle")
-	var nose: MeshInstance3D = _visual.find_child("Nose", true, false)
-	var nose_bounds: AABB = nose.global_transform * nose.get_aabb()
-	_check(nose_bounds.position.z > -6.03, "Muzzle penetrates the wall")
+	_check(_nose_position().z > -6.03, "Muzzle penetrates the wall")
 	_check(_camiel.position.z > -5.5, "Head collider must stop the actor before the muzzle reaches the wall")
 	print("PASS head clearance at wall and blocked-motion idle")
 	_camiel.teleport_to(Vector3(0,0,2))

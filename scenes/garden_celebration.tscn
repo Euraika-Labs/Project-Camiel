@@ -107,7 +107,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_type_variation = &"HeadingLabel"
 theme_override_font_sizes/font_size = 41
-text = "Alle zes lessen klaar!"
+text = "Alle lessen klaar!"
 autowrap_mode = 3
 
 [node name="LessonBadges" type="GridContainer" parent="ContentArea/Margin/Rows"]

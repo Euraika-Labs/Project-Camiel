@@ -34,6 +34,37 @@ var completed := false:
 		if is_node_ready():
 			%Completed.visible = completed
 
+const LOCKED_BLUR := preload("res://assets/materials/locked_blur.gdshader")
+
+## Lesson cards only: a locked card blurs its picture and says which lesson
+## has to be finished first. The card stays focusable so it can explain why.
+var locked_text := "":
+	set(value):
+		locked_text = value
+		if is_node_ready():
+			_apply_lock()
+
+
+func is_locked() -> bool:
+	return not locked_text.is_empty()
+
+
+func _apply_lock() -> void:
+	var overlay := get_node_or_null("%LockOverlay") as Control
+	if overlay == null:
+		return
+	overlay.visible = is_locked()
+	(get_node("%LockLabel") as Label).text = locked_text
+	var picture := get_node("%Illustration") as TextureRect
+	if is_locked():
+		var blur := ShaderMaterial.new()
+		blur.shader = LOCKED_BLUR
+		picture.material = blur
+	else:
+		picture.material = null
+	%Caption.modulate.a = 0.6 if is_locked() else 1.0
+	%Icon.modulate.a = 0.6 if is_locked() else 1.0
+
 
 func _ready() -> void:
 	%Label.text = label_text
@@ -42,6 +73,7 @@ func _ready() -> void:
 	%Caption.text = caption
 	%Caption.visible = not caption.is_empty()
 	%Completed.visible = completed
+	_apply_lock()
 	if compact:
 		%Icon.custom_minimum_size = Vector2(36, 34)
 		%Label.add_theme_font_size_override("font_size", 22)
