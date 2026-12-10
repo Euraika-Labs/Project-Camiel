@@ -37,6 +37,7 @@ mouse_filter = 2
 stretch = true
 script = ExtResource("3_portrait")
 show_golden_ball = true
+idle_animation = &"title"
 
 [node name="Welcome" type="VBoxContainer" parent="."]
 layout_mode = 0

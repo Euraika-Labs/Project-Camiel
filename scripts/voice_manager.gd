@@ -8,11 +8,15 @@ const VOICE_BUS := "Voice"
 const CATALOG_PATH := "res://assets/audio/speech_nl/catalog.json"
 const AUDIO_DIRECTORY := "res://assets/audio/speech_nl/"
 const SETTINGS_PATH := "user://voice.cfg"
+const MOUTH_PATH := "res://assets/audio/speech_nl/mouth.json"
 
 var current_cue := ""
 var _player: AudioStreamPlayer
 var _bus := -1
 var _queue: Array[String] = []
+var _last_praise := ""
+var _mouth: Dictionary = {}
+var _mouth_rate := 30.0
 var _catalog: Dictionary = {}
 var _owner: Node
 var _generation := 0
@@ -28,6 +32,10 @@ func _ready() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG_PATH))
 	if parsed is Dictionary:
 		_catalog = parsed.get("clips", {})
+	var mouth: Variant = JSON.parse_string(FileAccess.get_file_as_string(MOUTH_PATH))
+	if mouth is Dictionary:
+		_mouth = mouth.get("clips", {})
+		_mouth_rate = float(mouth.get("rate", 30))
 	_player = AudioStreamPlayer.new()
 	_player.name = "Narration"
 	_player.bus = VOICE_BUS
@@ -64,6 +72,31 @@ func _on_owner_exiting(scene: Node) -> void:
 
 func _on_transition(_target: String) -> void:
 	stop()
+
+
+## A different praise line each time, never the same one twice in a row.
+func praise_cue() -> String:
+	var options: Array[String] = []
+	for cue: String in _catalog:
+		if (cue == "correct" or cue.begins_with("correct_")) and cue != _last_praise and has_cue(cue):
+			options.append(cue)
+	_last_praise = options.pick_random() if not options.is_empty() else "correct"
+	return _last_praise
+
+
+## How far Camiel's mouth should be open right now, 0 (closed) to 1, following
+## the loudness of the clip that is speaking. Silent when the voice is muted.
+func speech_level() -> float:
+	if not is_playing() or current_cue.is_empty() or get_volume() <= 0.01:
+		return 0.0
+	var levels: String = _mouth.get(current_cue, "")
+	if levels.is_empty():
+		return 0.0
+	var position := _player.get_playback_position() + AudioServer.get_time_since_last_mix()
+	var index := int(position * _mouth_rate)
+	if index < 0 or index >= levels.length():
+		return 0.0
+	return float(levels.unicode_at(index) - 48) / 9.0
 
 
 func has_cue(cue: String) -> bool:

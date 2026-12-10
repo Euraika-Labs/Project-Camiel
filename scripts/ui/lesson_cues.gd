@@ -4,6 +4,9 @@ extends Control
 const SLOT_WIDTH := 48.0
 const HEIGHT := 44.0
 const GROUP_GAP := 18.0
+## More than five counting stones get smaller slots so the row stays short.
+const COMPACT_STONES := 5
+const COMPACT_STONE_WIDTH := 32.0
 const INK := Color("#234638")
 const PAPER := Color("#fff9eb")
 
@@ -28,8 +31,13 @@ func set_targets(targets: Array[Area3D], ordered: bool, stone_slots := 0) -> voi
 			"pips": target.get_count_pips(),
 		})
 	var gap := GROUP_GAP if _stone_slots > 0 else 0.0
-	custom_minimum_size = Vector2(_cues.size() * SLOT_WIDTH + gap, HEIGHT)
+	var goals := _cues.size() - _stone_slots
+	custom_minimum_size = Vector2(goals * SLOT_WIDTH + _stone_slots * _stone_width() + gap, HEIGHT)
 	queue_redraw()
+
+
+func _stone_width() -> float:
+	return COMPACT_STONE_WIDTH if _stone_slots > COMPACT_STONES else SLOT_WIDTH
 
 
 func complete_target(task_id: String) -> void:
@@ -73,7 +81,9 @@ func _draw() -> void:
 		var cue := _cues[index]
 		var point := Vector2(start + index * SLOT_WIDTH, size.y * 0.5)
 		if index >= stone_start:
-			point.x += GROUP_GAP
+			# Stones sit after the goals, at their own (possibly compact) spacing.
+			var first_stone := start + stone_start * SLOT_WIDTH - (SLOT_WIDTH - _stone_width()) * 0.5
+			point.x = first_stone + (index - stone_start) * _stone_width() + GROUP_GAP
 			_draw_stone_slot(point, cue["color"], index - stone_start < stones_found)
 			continue
 		var task_id := String(cue["id"])
@@ -90,13 +100,17 @@ func _draw() -> void:
 
 
 func _draw_stone_slot(point: Vector2, tint: Color, filled: bool) -> void:
-	draw_circle(point, 21.0, INK if filled else Color("#cbb997"))
-	draw_circle(point, 18.0, Color("#ffe4aa") if filled else PAPER)
+	var k := _stone_width() / SLOT_WIDTH
+	draw_circle(point, 21.0 * k, INK if filled else Color("#cbb997"))
+	draw_circle(point, 18.0 * k, Color("#ffe4aa") if filled else PAPER)
 	if filled:
-		paint_symbol(self, point, "sphere", tint, PackedVector2Array())
-		_draw_check(point + Vector2(12, 12))
+		if k < 1.0:
+			draw_circle(point, 12.0 * k, tint)
+		else:
+			paint_symbol(self, point, "sphere", tint, PackedVector2Array())
+			_draw_check(point + Vector2(12, 12))
 	else:
-		draw_arc(point, 10.0, 0.0, TAU, 30, Color("#baa37c"), 2.0, true)
+		draw_arc(point, 10.0 * k, 0.0, TAU, 30, Color("#baa37c"), 2.0, true)
 
 
 static func paint_symbol(canvas: CanvasItem, point: Vector2, shape: String, tint: Color, pips: PackedVector2Array) -> void:

@@ -39,15 +39,15 @@ resulting `AudioStreamOggVorbis`. Only `bgm_ambient.ogg.import` sets
 
 ## Nederlandse spraak
 
-`speech_nl/catalog.json` bevat de Nederlandse teksten en de gebruikte modelversie. Alle clips gebruiken de Vlaamse Nathalie-stem. Piper Voices vermeldt MIT voor het modelarchief en CC0 voor de trainingsdataset van Nathalie. [Modelkaart van Nathalie](https://huggingface.co/rhasspy/piper-voices/blob/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/nl/nl_BE/nathalie/medium/MODEL_CARD)
+`speech_nl/catalog.json` bevat de Nederlandse teksten en de gebruikte modelversie. Alle clips gebruiken de Vlaamse mannenstem rdh, rustig en iets trager ingesteld (`length_scale`, `noise_scale` en `noise_w_scale` staan in de catalogus). Piper Voices vermeldt MIT voor het modelarchief en CC0 1.0 voor de trainingsdataset van rdh. [Modelkaart van rdh](https://huggingface.co/rhasspy/piper-voices/blob/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/nl/nl_BE/rdh/medium/MODEL_CARD)
 
 De meegeleverde bestanden zijn mono PCM WAV op 22.050 Hz en 16 bit. Het spel speelt ze lokaal af via de onafhankelijke Voice-bus. Verstaanbaarheid op doelapparaten vereist menselijke beoordeling.
 
-Installeer voor het opnieuw genereren Piper 1.8.0 in je ontwikkelomgeving. Plaats `nl_BE-nathalie-medium.onnx` en het overeenkomstige `.onnx.json`-bestand uit de modelversie in dezelfde map. Geef het pad naar het lokale model op bij het uitvoeren van de generator. [Modelbestanden van Nathalie](https://huggingface.co/rhasspy/piper-voices/tree/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/nl/nl_BE/nathalie/medium)
+Installeer voor het opnieuw genereren Piper 1.8.0 in je ontwikkelomgeving. Plaats `nl_BE-rdh-medium.onnx` en het overeenkomstige `.onnx.json`-bestand uit de modelversie in dezelfde map. Geef het pad naar het lokale model op bij het uitvoeren van de generator. [Modelbestanden van rdh](https://huggingface.co/rhasspy/piper-voices/tree/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/nl/nl_BE/rdh/medium)
 
 ```bash
 python3 -m pip install piper-tts==1.8.0
-python3 scripts/tools/generate_voice_assets.py /pad/naar/nl_BE-nathalie-medium.onnx
+python3 scripts/tools/generate_voice_assets.py /pad/naar/nl_BE-rdh-medium.onnx
 ```
 
 ## Implementation

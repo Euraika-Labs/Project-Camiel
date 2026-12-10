@@ -147,7 +147,7 @@ func complete_target(task_id: String) -> void:
 		return
 	AudioManager.play_sfx("collect")
 	if _ordered:
-		VoiceManager.play("correct")
+		VoiceManager.play(VoiceManager.praise_cue())
 		if not _goal_cue.is_empty():
 			VoiceManager.enqueue(_goal_cue)
 
@@ -164,9 +164,10 @@ func _update_guidance(remaining: Array[Dictionary]) -> void:
 		return
 	var next: Dictionary = remaining[0]
 	_next_goal = next["target"]
-	if LESSON_CATALOG.ORDERED_PROMPTS.has(next["id"]):
-		_hint_label.text = LESSON_CATALOG.ORDERED_PROMPTS[next["id"]]
-		_goal_cue = "goal_" + String(next["id"])
+	var goal_key := LESSON_CATALOG.goal_key(String(next["id"]))
+	if LESSON_CATALOG.ORDERED_PROMPTS.has(goal_key):
+		_hint_label.text = LESSON_CATALOG.ORDERED_PROMPTS[goal_key]
+		_goal_cue = "goal_" + goal_key
 	elif _lesson_index >= 0:
 		_hint_label.text = String(LESSON_CATALOG.LESSONS[_lesson_index]["prompt"])
 
@@ -183,7 +184,11 @@ func _update_color_prompt(remaining: Array[Dictionary]) -> void:
 			_color_prompt_cues.append("color_" + id)
 	var instructions := PackedStringArray()
 	if not colors.is_empty():
-		instructions.append("Raak %s aan." % " en ".join(colors))
+		# "rood", "rood en blauw", "rood, geel en blauw"
+		var listed := colors[colors.size() - 1]
+		if colors.size() > 1:
+			listed = ", ".join(colors.slice(0, colors.size() - 1)) + " en " + listed
+		instructions.append("Raak %s aan." % listed)
 	if stones_left > 0:
 		_color_prompt_cues.append("goal_stones")
 		if stones_left == 1:
@@ -235,7 +240,7 @@ func show_win(saved := true, garden_completed := false, pending_save: ProgressTr
 			cue = "lesson_continue"
 	%NextButton.visible = _next_lesson_index >= 0
 	%CelebrationButton.visible = garden_completed
-	%WinTitle.text = "Alle zes lessen klaar!" if garden_completed else "Goed zo!"
+	%WinTitle.text = "Alle lessen klaar!" if garden_completed else "Goed zo!"
 	_hint_label.hide()
 	_hide_movement_hint()
 	_back_button.hide()

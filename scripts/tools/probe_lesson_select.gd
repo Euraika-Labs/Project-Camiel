@@ -26,7 +26,7 @@ const LESSON_CATALOG := preload("res://scripts/lesson_catalog.gd")
 ## this file iterates the table and would therefore pass just as happily on a
 ## table holding four -- which is what shipped in the archive, where the screen
 ## that should have offered five offered one.
-const EXPECTED_LESSON_COUNT := 6
+const EXPECTED_LESSON_COUNT := 50
 
 # ── Internal state ───────────────────────────────────────────────
 
@@ -350,8 +350,12 @@ func _case_lesson_table_drives_buttons() -> void:
 
 		buttons.append(child)
 
-	if not buttons[0].has_focus():
-		_fail(case_name, "the first lesson button does not hold focus after the screen is ready")
+	# The screen opens on the chapter of the next lesson to play.
+	var next_lesson := LESSON_CATALOG.next_unfinished_index(root.get_node("ProgressTracker").completed_lesson_ids())
+	var open_chapter := LESSON_CATALOG.chapter_of(next_lesson) if next_lesson >= 0 else 0
+	var chapter_first := int(LESSON_CATALOG.CHAPTERS[open_chapter]["first"])
+	if not buttons[chapter_first].has_focus():
+		_fail(case_name, "the first card of chapter %d does not hold focus after the screen is ready" % (open_chapter + 1))
 		return
 
 	var back_button: Button = screen.get_node_or_null("%BackButton")
@@ -361,17 +365,43 @@ func _case_lesson_table_drives_buttons() -> void:
 	if back_button.label_text != "Naar menu":
 		_fail(case_name, "%%BackButton's label reads %s, expected Naar menu" % back_button.label_text)
 		return
-	var first := buttons[0]
-	var second := buttons[1]
-	var lower := buttons[3]
-	var last: Button = buttons.back()
+	# Only the open chapter's cards are on screen; the arrows move between those.
+	var shown: Array[Button] = []
+	for button in buttons:
+		if button.visible:
+			shown.append(button)
+	var chapter_size := int(LESSON_CATALOG.CHAPTERS[0]["count"])
+	var tabs := screen.find_children("Chapter*Tab", "Button", true, false)
+	if tabs.size() != LESSON_CATALOG.CHAPTERS.size() or not (tabs[open_chapter] as Button).button_pressed:
+		_fail(case_name, "the screen needs one tab per chapter, with the next lesson's chapter selected")
+		return
+	# The arrow checks below walk chapter 1, whichever chapter opened first.
+	(tabs[0] as Button).pressed.emit()
+	await process_frame
+	shown.clear()
+	for button in buttons:
+		if button.visible:
+			shown.append(button)
+	if shown.size() != chapter_size or shown[0] != buttons[0]:
+		_fail(case_name, "the chapter 1 tab should show chapter 1's %d cards, it shows %d" % [chapter_size, shown.size()])
+		return
+	var first := shown[0]
+	var second := shown[1]
+	var columns: int = (screen.get_node("%LessonGrid") as GridContainer).columns
+	var lower := shown[columns]
+	var last: Button = shown.back()
+	# The first card of the bottom row: the grid scrolls, so this is the last row.
+	var bottom_row := shown[((shown.size() - 1) / columns) * columns]
 	if _resolve_neighbor(first, first.focus_neighbor_right) != second or _resolve_neighbor(second, second.focus_neighbor_left) != first:
 		_fail(case_name, "horizontal arrows did not connect adjacent cards")
 		return
 	if _resolve_neighbor(first, first.focus_neighbor_bottom) != lower or _resolve_neighbor(lower, lower.focus_neighbor_top) != first:
 		_fail(case_name, "vertical arrows did not connect matching columns")
 		return
-	if _resolve_neighbor(lower, lower.focus_neighbor_bottom) != back_button:
+	if shown.size() > 2 * columns and _resolve_neighbor(lower, lower.focus_neighbor_bottom) != shown[2 * columns]:
+		_fail(case_name, "the down arrow did not continue to the next row of the scrolling grid")
+		return
+	if _resolve_neighbor(bottom_row, bottom_row.focus_neighbor_bottom) != back_button:
 		_fail(case_name, "the menu button was unreachable from the bottom row")
 		return
 	var celebration: Button = screen.get_node("%CelebrationButton")
@@ -383,31 +413,39 @@ func _case_lesson_table_drives_buttons() -> void:
 		_fail(case_name, "the Tab cycle did not continue from the celebration to the first card")
 		return
 
+	# The grid scrolls; what has to fit on screen is its scroll window.
+	var scroll: ScrollContainer = screen.get_node("%LessonScroll")
 	root.size = Vector2i(320, 568)
 	for frame in 6:
 		await process_frame
 	var view := root.get_visible_rect()
-	if grid.columns != 2 or not view.encloses(grid.get_global_rect()) or not view.encloses(back_button.get_global_rect()):
+	if grid.columns != 2 or not view.encloses(scroll.get_global_rect()) or not view.encloses(back_button.get_global_rect()):
 		_fail(case_name, "illustrated cards or the return button overflow the small portrait screen")
 		return
-	if _resolve_neighbor(first, first.focus_neighbor_bottom) != buttons[2]:
+	if _resolve_neighbor(first, first.focus_neighbor_bottom) != shown[2]:
 		_fail(case_name, "portrait keyboard focus does not follow the two visible columns")
 		return
 	root.size = Vector2i(540, 540)
 	for frame in 6:
 		await process_frame
-	if grid.columns != 2 or not root.get_visible_rect().encloses(grid.get_global_rect()):
+	if grid.columns != 2 or not root.get_visible_rect().encloses(scroll.get_global_rect()):
 		_fail(case_name, "the nearly square window should keep the two-column layout")
 		return
 	root.size = Vector2i(568, 260)
 	for frame in 6:
 		await process_frame
 	view = root.get_visible_rect()
-	if grid.columns != 3 or not view.encloses(grid.get_global_rect()) or not view.encloses(back_button.get_global_rect()):
+	if grid.columns != 3 or not view.encloses(scroll.get_global_rect()) or not view.encloses(back_button.get_global_rect()):
 		_fail(case_name, "illustrated cards or the return button overflow the short landscape screen")
 		return
-	if _resolve_neighbor(first, first.focus_neighbor_bottom) != buttons[3]:
+	if _resolve_neighbor(first, first.focus_neighbor_bottom) != shown[3]:
 		_fail(case_name, "landscape keyboard focus does not follow the three visible columns")
+		return
+	# The second tab swaps in chapter 2's cards.
+	(tabs[1] as Button).pressed.emit()
+	await process_frame
+	if buttons[0].visible or not buttons[chapter_size].visible or not buttons.back().visible:
+		_fail(case_name, "the chapter 2 tab did not show chapter 2's cards only")
 		return
 	root.size = initial_size
 	await process_frame
@@ -434,9 +472,13 @@ func _case_lesson_button_transitions() -> void:
 		_fail(case_name, "the LESSONS table is empty; the screen would offer nothing")
 		return
 
-	for entry: Dictionary in table:
+	var completed: Dictionary = root.get_node("ProgressTracker").completed_lesson_ids()
+	var locked_seen := 0
+	for index in table.size():
+		var entry: Dictionary = table[index]
 		var entry_id := String(entry.get("id", ""))
 		var entry_path := String(entry.get("path", ""))
+		var unlocked := LESSON_CATALOG.is_unlocked(index, completed)
 
 		var screen: Control = await _open_screen(case_name, LESSON_SELECT_PATH)
 		if _failed:
@@ -450,6 +492,11 @@ func _case_lesson_button_transitions() -> void:
 			_fail(case_name, "no button named %s exists on a fresh screen" % entry_id)
 			return
 
+		# Show the card's own chapter first; a hidden card cannot take focus.
+		var chapter_tabs := screen.find_children("Chapter*Tab", "Button", true, false)
+		(chapter_tabs[LESSON_CATALOG.chapter_of(index)] as Button).pressed.emit()
+		await process_frame
+
 		_transition_count = 0
 		_transition_target = ""
 		screen.transition_requested.connect(_on_transition_requested_counted)
@@ -458,6 +505,24 @@ func _case_lesson_button_transitions() -> void:
 		_press_focused()
 		await process_frame
 		await process_frame
+
+		if not unlocked:
+			# A locked card stays on this screen and names the lesson to finish first.
+			var expected_text := "Je moet eerst les %d afmaken." % index
+			if _transition_count != 0:
+				_fail(case_name, "locked %s opened a lesson (%d transitions)" % [entry_id, _transition_count])
+				return
+			if not button.is_locked() or button.locked_text != expected_text:
+				_fail(case_name, "locked %s shows '%s', expected '%s'" % [entry_id, button.locked_text, expected_text])
+				return
+			if not (button.get_node("%LockOverlay") as Control).visible or button.get_node("%Illustration").material == null:
+				_fail(case_name, "locked %s is not blurred behind its lock" % entry_id)
+				return
+			locked_seen += 1
+			screen.transition_requested.disconnect(_on_transition_requested_counted)
+			screen.queue_free()
+			await _drain_scene_change()
+			continue
 
 		if _transition_count != 1:
 			_fail(case_name, "%s fired transition_requested %d times, expected 1" % [entry_id, _transition_count])
@@ -479,5 +544,8 @@ func _case_lesson_button_transitions() -> void:
 		screen.queue_free()
 		await _drain_scene_change()
 
+	if completed.size() < table.size() - 1 and locked_seen == 0:
+		_fail(case_name, "with %d of %d lessons finished, no card was locked" % [completed.size(), table.size()])
+		return
 	_cases_run += 1
-	print("PASS %s" % case_name)
+	print("PASS %s (%d locked)" % [case_name, locked_seen])

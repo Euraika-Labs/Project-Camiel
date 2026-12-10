@@ -75,12 +75,14 @@ func get_icon_shapes(kind: String, target_size: Vector2) -> Array[Dictionary]:
 			return _lesson_shapes_shapes(target_size)
 		"lesson_sequence":
 			return _lesson_sequence_shapes(target_size)
-		"count_3", "count_4", "count_5":
+		"count_3", "count_4", "count_5", "count_6", "count_7", "count_8", "count_9", "count_10":
 			return _count_shapes(target_size, kind.get_slice("_", 1).to_int())
 		"paw":
 			return _paw_shapes(target_size)
 		"check":
 			return _check_shapes(target_size)
+		"lock":
+			return _lock_shapes(target_size)
 		"medal":
 			return _medal_shapes(target_size)
 		"stars":
@@ -261,7 +263,7 @@ func _count_shapes(target_size: Vector2, number: int) -> Array[Dictionary]:
 		shapes.append({
 			"type": "circle",
 			"center": target_size * 0.5 + pip * unit * 0.20,
-			"radius": unit * 0.093,
+			"radius": unit * (0.093 if number <= 5 else 0.075),
 		})
 	return shapes
 
@@ -314,6 +316,19 @@ func _check_shapes(target_size: Vector2) -> Array[Dictionary]:
 	]:
 		points.append(point * target_size)
 	return [{"type": "polygon", "points": points}]
+
+
+## A padlock: shackle arc, body and a keyhole.
+func _lock_shapes(target_size: Vector2) -> Array[Dictionary]:
+	var unit := minf(target_size.x, target_size.y)
+	var body := Rect2(target_size * Vector2(0.18, 0.44), target_size * Vector2(0.64, 0.50))
+	return [
+		{"type": "arc", "center": target_size * Vector2(0.5, 0.44), "radius": unit * 0.24,
+			"angle_from": PI, "angle_to": TAU, "point_count": 24, "width": unit * 0.11},
+		{"type": "rect", "rect": body},
+		{"type": "circle", "center": target_size * Vector2(0.5, 0.64), "radius": unit * 0.075, "color": Color(0.11, 0.19, 0.16)},
+		{"type": "rect", "rect": Rect2(target_size * Vector2(0.47, 0.64), target_size * Vector2(0.06, 0.16)), "color": Color(0.11, 0.19, 0.16)},
+	]
 
 
 func _medal_shapes(target_size: Vector2) -> Array[Dictionary]:

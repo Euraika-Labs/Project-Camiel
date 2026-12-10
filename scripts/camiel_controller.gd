@@ -32,18 +32,25 @@ enum SteeringMode { CAMERA_RELATIVE, TURN_AND_WALK }
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var _return_sound: AudioStreamPlayer = $ReturnSound
 
+## The facing the player is steering toward; the visual turns the eyes to it.
+var steer_yaw := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _camera_heading := 0.0
 var _last_safe_position: Vector3
 var _safe_spot_timer := 0.0
 var _is_returning := false
 var _touch_controls: Control
+## Mud slows Camiel down for a while (slow_down); a shake holds him still.
+var _slow_factor := 1.0
+var _slow_timer := 0.0
+var _hold_timer := 0.0
 
 
 func _ready() -> void:
 	add_to_group("player")
 	_spring_arm.add_excluded_object(get_rid())
 	_camera_heading = global_rotation.y
+	steer_yaw = rotation.y
 	_last_safe_position = global_position
 	apply_steering_arguments(OS.get_cmdline_user_args())
 	_return_sound.stream = _build_return_tone()
@@ -76,11 +83,39 @@ func show_touch_hints(walk: bool, jump: bool) -> void:
 		_touch_controls.set_hints(walk, jump)
 
 
+## Walks at factor times the normal speed for the given seconds (mud).
+func slow_down(factor: float, seconds: float) -> void:
+	_slow_factor = clampf(factor, 0.1, 1.0)
+	_slow_timer = maxf(_slow_timer, seconds)
+
+
+func is_slowed() -> bool:
+	return _slow_timer > 0.0
+
+
+## Ignores movement and jump input for the given seconds (a shake-off).
+func hold_still(seconds: float) -> void:
+	_hold_timer = maxf(_hold_timer, seconds)
+
+
+func is_holding_still() -> bool:
+	return _hold_timer > 0.0
+
+
+func current_walk_speed() -> float:
+	return walk_speed * (_slow_factor if _slow_timer > 0.0 else 1.0)
+
+
 func _physics_process(delta: float) -> void:
+	_slow_timer = maxf(0.0, _slow_timer - delta)
+	_hold_timer = maxf(0.0, _hold_timer - delta)
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	input_dir = (input_dir + _touch_controls.movement).limit_length(1.0)
 	# Consume every tick, including in the air, so a tap never queues a stale jump.
 	var touch_jump: bool = _touch_controls.consume_jump()
+	if _hold_timer > 0.0:
+		input_dir = Vector2.ZERO
+		touch_jump = false
 
 	if steering_mode == SteeringMode.TURN_AND_WALK:
 		_process_turn_and_walk(input_dir, delta)
@@ -89,7 +124,7 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y = max(velocity.y - _gravity * delta, -max_fall_speed)
-	elif Input.is_action_just_pressed("jump") or touch_jump:
+	elif (Input.is_action_just_pressed("jump") and _hold_timer <= 0.0) or touch_jump:
 		velocity.y = jump_velocity
 		jumped.emit()
 
@@ -109,17 +144,20 @@ func _process_camera_relative(input_dir: Vector2, delta: float) -> void:
 	var direction: Vector3 = right * input_dir.x - forward * input_dir.y
 
 	var moving := direction.length_squared() > 0.0001
-	_apply_horizontal_velocity(direction * walk_speed, moving, delta)
+	_apply_horizontal_velocity(direction * current_walk_speed(), moving, delta)
+	steer_yaw = rotation.y
 	if moving:
 		var target_yaw := atan2(-direction.x, -direction.z)
+		steer_yaw = target_yaw
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(turn_to_face_speed * delta, 0.0, 1.0))
 
 
 func _process_turn_and_walk(input_dir: Vector2, delta: float) -> void:
 	rotation.y -= input_dir.x * turn_speed * delta
+	steer_yaw = rotation.y - input_dir.x * 0.6
 
 	var forward: Vector3 = -global_basis.z
-	var target_velocity := forward * (-input_dir.y) * walk_speed
+	var target_velocity := forward * (-input_dir.y) * current_walk_speed()
 	_apply_horizontal_velocity(target_velocity, absf(input_dir.y) > 0.01, delta)
 
 

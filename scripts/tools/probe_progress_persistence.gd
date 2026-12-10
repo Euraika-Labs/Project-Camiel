@@ -72,16 +72,30 @@ func _case_garden_completion() -> void:
 	if first_badge.visible or celebration.visible:
 		_fail(case_name, "the open lesson picker should begin without completed lessons")
 		return
-	for id: String in ["lesson_6", "lesson_4", "lesson_1", "lesson_6", "lesson_5", "lesson_3", "unknown"]:
+	var second_lesson: Button = grid.get_node("lesson_2")
+	if not second_lesson.is_locked() or second_lesson.locked_text != "Je moet eerst les 1 afmaken.":
+		_fail(case_name, "lesson 2 should be locked until lesson 1 is finished, it shows '%s'" % second_lesson.locked_text)
+		return
+	var catalog := preload("res://scripts/lesson_catalog.gd")
+	var every_but_two: Array[String] = ["lesson_1", "lesson_1", "unknown"]
+	for entry: Dictionary in catalog.LESSONS:
+		if entry["id"] != "lesson_2":
+			every_but_two.append(String(entry["id"]))
+	every_but_two.append("lesson_6")
+	for id: String in every_but_two:
 		var result: Dictionary = tracker.record_lesson_result(id, 1.0)
 		if not result["saved"] or result["garden_completed"]:
 			_fail(case_name, "a replay, unknown lesson or incomplete garden triggered the celebration")
 			return
-	if tracker.completed_lesson_ids().size() != 5:
-		_fail(case_name, "the completion count did not match the five distinct lessons")
+	var lesson_total: int = catalog.LESSONS.size()
+	if tracker.completed_lesson_ids().size() != lesson_total - 1:
+		_fail(case_name, "the completion count did not match the %d distinct lessons" % (lesson_total - 1))
+		return
+	if second_lesson.is_locked():
+		_fail(case_name, "lesson 2 stayed locked after lesson 1 was finished")
 		return
 	if not first_badge.visible or not start.caption.begins_with("Les 2") or celebration.visible:
-		_fail(case_name, "the open menus did not update after five distinct lessons")
+		_fail(case_name, "the open menus did not update after %d distinct lessons" % (lesson_total - 1))
 		return
 	var last: Dictionary = tracker.record_lesson_result("lesson_2", 1.0)
 	if not last["saved"] or not last["garden_completed"]:
@@ -94,7 +108,7 @@ func _case_garden_completion() -> void:
 	menu.queue_free()
 	picker.queue_free()
 	tracker = await _make_tracker()
-	if tracker.completed_lesson_ids().size() != 6:
+	if tracker.completed_lesson_ids().size() != preload("res://scripts/lesson_catalog.gd").LESSONS.size():
 		_fail(case_name, "the full garden did not remain complete after reopening the save")
 		return
 	var replay: Dictionary = tracker.record_lesson_result("lesson_2", 1.0)

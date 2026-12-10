@@ -46,6 +46,10 @@ func _run() -> void:
 		"res://scenes/lesson_4.tscn",
 		"res://scenes/lesson_5.tscn",
 		"res://scenes/lesson_6.tscn",
+		"res://scenes/lesson_7.tscn",
+		"res://scenes/lesson_24.tscn",
+		"res://scenes/lesson_46.tscn",
+		"res://scenes/lesson_50.tscn",
 	]
 	for path in paths:
 		var scene: Node = load(path).instantiate()
