@@ -1,6 +1,14 @@
 # Camiel starten
 
-Camiel is een Nederlandstalig 3D-leerspel. In werkversie alpha-v0.0.45 verken je de bostuin en speel je zes opdrachten. Beoordeling door kinderen en begeleiders blijft afzonderlijk nodig.
+Camiel is een Nederlandstalig 3D-leerspel. In de werkmap kies je tussen 50 lessen en de Taalwereld. Beoordeling door kinderen en begeleiders blijft afzonderlijk nodig.
+
+## Taalwereld
+
+Tik na **Spelen** op **Taalwereld**. De bovenste zes plaatjes starten een verhaal: de bal zoeken, eten, dieren zoeken, regen, opruimen of slapen. Onderaan kies je **Thuis** of **Tuin** om zelf te ontdekken. Met de driehoek rechtsboven blader je daar door drie groepen plaatjes. **Oefenen** kiest één opdracht; **Nog eens** kiest daarna een nieuwe.
+
+Tik op het plaatje zelf. De luidspreker herhaalt de vraag. Na de instructie volgt bij afwachten ongeveer elke vijf seconden een stap: herhalen, aanwijzen, voordoen. Nazeggen mag, maar het spel luistert niet. Met de pijl linksboven ga je terug.
+
+Open het ouderpaneel rechtsboven op het overzicht voor drie lokale spelers en thuistips. Kies een speler vóór het spelen. Zelf herkennen betekent twee zelfstandige juiste keuzes in verschillende situaties. Vrij spel, verhaaltjes zonder keuze en voordoen tellen niet mee. De uitkomst zegt niets over uitspraak. Taalgegevens staan los van de lessen, lokaal in `user://language_progress.json` of in de browser onder `camiel.language.v1`.
 
 ## Vanuit de broncode
 
