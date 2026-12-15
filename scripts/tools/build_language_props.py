@@ -271,10 +271,66 @@ def build_plas():
     return [pool, *rims, *drops]
 
 
+def build_deur():
+    """A front door set in its frame. The blue door leaf is a separate node,
+    "Leaf", hinged on its left edge so the world can swing it open onto a
+    sunny outside view."""
+    white = material("white")
+    parts = [
+        box(white, (-0.71, 0, 1.28), (0.14, 0.22, 2.56), bevel=0.02),
+        box(white, (0.71, 0, 1.28), (0.14, 0.22, 2.56), bevel=0.02),
+        box(white, (0, 0, 2.6), (1.56, 0.22, 0.14), bevel=0.02),
+        box(material("water", roughness=0.9), (0, 0.09, 1.4), (1.3, 0.02, 2.2), bevel=0.0),
+        box(material("green"), (0, 0.09, 0.15), (1.3, 0.02, 0.3), bevel=0.0),
+        box(material("grey"), (0, -0.1, 0.02), (1.5, 0.26, 0.04), bevel=0.01),
+    ]
+    blue = material("blue", roughness=0.55)
+    leaf_parts = [
+        box(blue, (0, -0.03, 1.27), (1.27, 0.08, 2.48), bevel=0.03),
+        box(material("water", roughness=0.55), (0, -0.075, 0.72), (0.84, 0.02, 0.8), bevel=0.03),
+        cylinder(material("sky", roughness=0.1), (0, -0.075, 1.82), 0.22, 0.03, rotation=(radians(90), 0, 0)),
+        cylinder(white, (0, -0.07, 1.82), 0.26, 0.02, rotation=(radians(90), 0, 0)),
+        sphere(material("yellow", roughness=0.3), (0.46, -0.13, 1.18), 0.07),
+    ]
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in leaf_parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = leaf_parts[0]
+    bpy.ops.object.convert(target="MESH")
+    bpy.ops.object.join()
+    leaf = bpy.context.active_object
+    leaf.name = "Leaf"
+    bpy.context.scene.cursor.location = (-0.635, -0.03, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    bpy.context.scene.cursor.location = (0, 0, 0)
+    return [*parts, leaf]
+
+
+def build_raam():
+    """A window with four sky panes, a white cross, a sill and pink curtains."""
+    white = material("white")
+    parts = [
+        box(material("water", roughness=0.1), (0, 0.03, 0.78), (1.4, 0.03, 1.3), bevel=0.0),
+        box(white, (0, 0, 1.47), (1.56, 0.16, 0.1), bevel=0.02),
+        box(white, (0, 0, 0.09), (1.56, 0.16, 0.1), bevel=0.02),
+        box(white, (-0.75, 0, 0.78), (0.1, 0.16, 1.38), bevel=0.02),
+        box(white, (0.75, 0, 0.78), (0.1, 0.16, 1.38), bevel=0.02),
+        box(white, (0, -0.01, 0.78), (0.06, 0.1, 1.3), bevel=0.01),
+        box(white, (0, -0.01, 0.78), (1.4, 0.1, 0.06), bevel=0.01),
+        box(white, (0, -0.12, 0.02), (1.84, 0.3, 0.07), bevel=0.02),
+        cylinder(material("brown"), (0, -0.14, 1.66), 0.03, 2.1, rotation=(0, radians(90), 0)),
+    ]
+    for x in (-0.9, 0.9):
+        parts.append(box(material("pink", roughness=0.8), (x, -0.13, 0.95), (0.34, 0.06, 1.42), bevel=0.04))
+        parts.append(sphere(material("pink", roughness=0.8), (x, -0.17, 0.62), 0.09, scale=(1.4, 0.6, 0.6)))
+    return parts
+
+
 PROPS = {
     "bal": build_bal, "appel": build_appel, "banaan": build_banaan, "brood": build_brood,
     "water": build_water, "stoel": build_stoel, "tafel": build_tafel, "boom": build_boom,
     "bloem": build_bloem, "auto": build_auto, "gras": build_gras, "plas": build_plas,
+    "deur": build_deur, "raam": build_raam,
 }
 
 
@@ -287,10 +343,14 @@ def clear_scene():
 
 
 def export(word, parts):
+    """Join the parts into one mesh named after the word, origin at the bottom
+    centre. A part named "Leaf" (a moving door leaf) stays its own child node."""
+    moving = [part for part in parts if part.name.startswith("Leaf")]
+    body = [part for part in parts if part not in moving]
     bpy.ops.object.select_all(action="DESELECT")
-    for part in parts:
+    for part in body:
         part.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
+    bpy.context.view_layer.objects.active = body[0]
     bpy.ops.object.convert(target="MESH")  # applies every part's bevel before joining
     bpy.ops.object.join()
     joined = bpy.context.active_object
@@ -298,6 +358,8 @@ def export(word, parts):
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     # Origin at the bottom centre so the prop stands on the floor.
     corners = [joined.matrix_world @ v.co for v in joined.data.vertices]
+    for part in moving:
+        corners += [part.matrix_world @ v.co for v in part.data.vertices]
     low = min(c.z for c in corners)
     cx = (min(c.x for c in corners) + max(c.x for c in corners)) / 2
     cy = (min(c.y for c in corners) + max(c.y for c in corners)) / 2
@@ -306,6 +368,15 @@ def export(word, parts):
         vertex.co.y -= cy
         vertex.co.z -= low
     joined.location = (0, 0, 0)
+    for part in moving:
+        part.location.x -= cx
+        part.location.y -= cy
+        part.location.z -= low
+        part.parent = joined
+    bpy.ops.object.select_all(action="DESELECT")
+    joined.select_set(True)
+    for part in moving:
+        part.select_set(True)
     OUT.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=str(OUT / f"{word}.glb"), export_format="GLB", use_selection=True,

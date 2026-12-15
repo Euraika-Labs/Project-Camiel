@@ -38,7 +38,16 @@ const HOME_POINT := Vector2(0.5, 0.44)
 ## keeps its card.
 const MODEL_DIR := "res://assets/language/models/"
 ## How far each prop turns from facing the camera, in degrees.
-const MODEL_TURN := {"bal": 0.0, "appel": -15.0, "banaan": 0.0, "water": 0.0, "boom": 0.0, "bloem": 0.0, "auto": -28.0}
+const MODEL_TURN := {"deur": 0.0, "raam": 0.0, "bal": 0.0, "appel": -15.0, "banaan": 0.0, "water": 0.0, "boom": 0.0, "bloem": 0.0, "auto": -28.0}
+## The door and window are set into the wall (or the garden house front)
+## instead of standing on the floor: x in metres, the height of their bottom
+## edge and their size. Their spots are kept clear of wall decoration in stage.gd.
+const WALL_SLOTS := {
+	"deur": {"x": -2.6, "y": 0.0, "height": 2.6},
+	"raam": {"x": 2.6, "y": 1.0, "height": 1.65},
+}
+## Tap areas of wall items reach a little past their edges: small fingers.
+const WALL_TAP_MARGIN := 0.12
 ## How much of the card height each prop may fill: props have depth, and a
 ## tree should stand tall beside a flower. Words not listed use MODEL_FILL.
 const MODEL_FILL := 0.7
@@ -119,6 +128,10 @@ func present(round_data: Dictionary) -> void:
 			continue
 		_items[id] = _make_item(data)
 		_order.append(id)
+	var on_wall := false
+	for id in _order:
+		on_wall = on_wall or bool(_items[id].wall)
+	_stage.show_house(on_wall)
 	_layout(true)
 	_send_camiel_home()
 
@@ -159,6 +172,9 @@ func highlight(item_id: String, level: int) -> void:
 	var pivot: Node3D = item.pivot
 	_ring.visible = true
 	_ring.global_position = root.global_position + Vector3(0, 0.03, 0)
+	if item.wall:
+		# On the floor in front of the wall, not floating at the window sill.
+		_ring.global_position = Vector3(root.global_position.x, 0.03, _stage.wall_z() + 0.6)
 	var radius: float = item.width * 0.62
 	_ring.scale = Vector3(radius, 1.0, radius * 0.8)
 	_hint_tween = create_tween().set_loops()
@@ -353,6 +369,7 @@ func _make_item(data: Dictionary) -> Dictionary:
 	return {
 		data = data, visual = visual, variant = variant, root = root, face = face, pivot = pivot,
 		sprite = sprite, model = model, display = sprite if model == null else model,
+		wall = model != null and WALL_SLOTS.has(visual),
 		shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0,
 		idle = null, home = Vector3.ZERO,
 	}
@@ -427,9 +444,15 @@ func _relayout() -> void:
 func _layout(entrance: bool) -> void:
 	if not is_inside_tree() or size.x < 2.0 or size.y < 2.0:
 		return
-	var cells := _cells(_order.size())
-	for i in _order.size():
-		var item: Dictionary = _items[_order[i]]
+	var floor_ids: Array[String] = []
+	for id in _order:
+		if _items[id].wall:
+			_place_on_wall(_items[id], entrance)
+		else:
+			floor_ids.append(id)
+	var cells := _cells(floor_ids.size())
+	for i in floor_ids.size():
+		var item: Dictionary = _items[floor_ids[i]]
 		var cell: Rect2 = cells[i]
 		item.cell = cell
 		var root: Node3D = item.root
@@ -486,6 +509,55 @@ func _layout(entrance: bool) -> void:
 		_camiel.go_to(_home_point())
 
 
+## A door or window set into the wall at its fixed spot, at its real size. Its
+## tap area is its outline on screen, a little enlarged.
+func _place_on_wall(item: Dictionary, entrance: bool) -> void:
+	var slot: Dictionary = WALL_SLOTS[String(item.visual)]
+	var root: Node3D = item.root
+	# Its back rests on the wall surface; the frame stands out into the room.
+	root.position = Vector3(float(slot.x), float(slot.y), _stage.wall_z() + 0.01)
+	item.home = root.position
+	(item.face as Node3D).global_basis = Basis.IDENTITY
+	var prop := (item.model as Node3D).get_node("Prop") as Node3D
+	prop.scale = Vector3.ONE
+	prop.position = Vector3.ZERO
+	var bounds := _model_bounds(item.model)
+	var fit := float(slot.height) / maxf(bounds.size.y, 0.001)
+	var centre := bounds.get_center()
+	prop.scale = Vector3.ONE * fit
+	prop.position = -Vector3(centre.x, bounds.position.y, bounds.position.z) * fit
+	item.height = bounds.size.y * fit
+	item.width = bounds.size.x * fit
+	(item.shadow as MeshInstance3D).visible = false
+	var half := float(item.width) * 0.5
+	var outline := Rect2(_camera.unproject_position(root.global_position + Vector3(-half, float(item.height), 0)), Vector2.ZERO)
+	for corner in [Vector3(half, float(item.height), 0), Vector3(-half, 0, 0), Vector3(half, 0, 0)]:
+		outline = outline.expand(_camera.unproject_position(root.global_position + corner))
+	item.cell = outline.grow(outline.size.x * WALL_TAP_MARGIN)
+	_start_idle(item)
+	if entrance:
+		var pivot: Node3D = item.pivot
+		pivot.scale = Vector3(0.01, 0.01, 1.0)
+		var grow := pivot.create_tween()
+		grow.tween_property(pivot, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Swings the door leaf open toward the room, shows the sunny outside for a
+## moment and closes it again.
+func _swing_door(item: Dictionary, generation: int) -> void:
+	var leaf := (item.model as Node3D).find_child("Leaf", true, false) as Node3D
+	if leaf == null:
+		return
+	var swing := leaf.create_tween()
+	swing.tween_property(leaf, "rotation:y", deg_to_rad(-100.0), 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _wait(1.6)
+	if generation != _generation or not is_instance_valid(leaf):
+		return
+	var shut := leaf.create_tween()
+	shut.tween_property(leaf, "rotation:y", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+	await _wait(0.45)
+
+
 ## Cells in local Control pixels. Landscape: one row; portrait: two rows.
 func _cells(count: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
@@ -540,6 +612,10 @@ func _send_camiel_home() -> void:
 ## view beside it instead of covering it.
 func _beside(item: Dictionary) -> Vector3:
 	var root: Node3D = item.root
+	if item.wall:
+		# In front of the wall, beside the door or window so it stays in view.
+		var spot: Vector3 = item.home
+		return Vector3(spot.x - signf(spot.x) * (float(item.width) * 0.5 + 0.5), 0.0, _stage.wall_z() + 0.9)
 	var at: Vector3 = item.home if item.home != Vector3.ZERO else root.global_position
 	var side := -signf(at.x) if absf(at.x) > 0.2 else 1.0
 	return at + Vector3(side * (float(item.width) * 0.4 + 0.3), 0.0, -0.9)
@@ -562,6 +638,10 @@ func _start_idle(item: Dictionary) -> void:
 	sprite.position = Vector3.ZERO
 	sprite.rotation = Vector3.ZERO
 	sprite.scale = Vector3.ONE
+	if item.wall:
+		item.idle = null
+		pivot.rotation = Vector3.ZERO
+		return
 	var tween := sprite.create_tween().set_loops()
 	var lift := float(item.height)
 	match String(item.visual):
@@ -696,6 +776,10 @@ func _perform(item_id: String, action: String, generation: int) -> void:
 			_camiel.cheer()
 			await _wait(0.8)
 		_:
+			if item.wall and item.visual == "deur":
+				await _swing_door(item, generation)
+				if generation != _generation:
+					return
 			_camiel.nod(1, 0.5)
 			_camiel.cheer()
 			await _wait(1.0)

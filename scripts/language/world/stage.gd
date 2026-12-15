@@ -6,6 +6,10 @@
 extends Node3D
 
 const Art := preload("res://scripts/language/world/art.gd")
+## The front of the living-room wall (its box is 0.3 thick at z -3.9).
+const HOME_WALL_Z := -3.75
+## The front of the garden house, just before the picket fence.
+const HOUSE_FRONT_Z := -4.1
 
 var world_id := ""
 var raining := false
@@ -20,6 +24,7 @@ var _backdrop: StandardMaterial3D
 var _sun_card: MeshInstance3D
 var _clouds: Array[Node3D] = []
 var _mood_tween: Tween
+var _house: Node3D
 
 
 func _ready() -> void:
@@ -47,6 +52,7 @@ func build(id: String) -> void:
 	if _place != null:
 		_place.queue_free()
 	_clouds.clear()
+	_house = null
 	_backdrop = null
 	_sun_card = null
 	_place = Node3D.new()
@@ -154,11 +160,12 @@ func _build_home() -> void:
 		flag.rotation_degrees = Vector3(0, 0, 180)
 		_place.add_child(flag)
 	# A framed picture of a sunny meadow, a shelf with blocks and a floor lamp.
-	_card("_picture", Vector3(3.4, 1.55, -3.72), 1.5)
-	_box(Vector3(2.6, 0.14, 0.5), Vector3(-3.0, 1.75, -3.5), _flat(Color(0.66, 0.41, 0.23)))
-	for i in 4:
-		_box(Vector3(0.42, 0.42, 0.42), Vector3(-3.9 + i * 0.58, 2.04, -3.45), _flat(colors[(i + 1) % colors.size()]))
-	_box(Vector3(0.12, 2.6, 0.12), Vector3(-5.8, 1.3, -3.0), _flat(Color(0.3, 0.25, 0.22)))
+	# They keep clear of the door and window spots in the wall (WALL_SLOTS).
+	_card("_picture", Vector3(5.1, 1.55, -3.72), 1.4)
+	_box(Vector3(1.8, 0.14, 0.5), Vector3(-4.75, 1.75, -3.5), _flat(Color(0.66, 0.41, 0.23)))
+	for i in 3:
+		_box(Vector3(0.42, 0.42, 0.42), Vector3(-5.33 + i * 0.58, 2.04, -3.45), _flat(colors[(i + 1) % colors.size()]))
+	_box(Vector3(0.12, 2.6, 0.12), Vector3(-6.6, 1.3, -3.0), _flat(Color(0.3, 0.25, 0.22)))
 	var shade := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.35
@@ -170,7 +177,7 @@ func _build_home() -> void:
 	glow.emission = Color(1.0, 0.8, 0.45)
 	glow.emission_energy_multiplier = 0.6
 	shade.material_override = glow
-	shade.position = Vector3(-5.8, 2.75, -3.0)
+	shade.position = Vector3(-6.6, 2.75, -3.0)
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_place.add_child(shade)
 
@@ -209,6 +216,8 @@ func _build_garden() -> void:
 		mound.scale = Vector3(1.6, 0.7, 0.15)
 		mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_place.add_child(mound)
+	_house = _make_house()
+	_place.add_child(_house)
 	# Hedge with a white picket fence in front of it.
 	var hedge := _flat(Color(0.2, 0.52, 0.27))
 	for i in 21:
@@ -246,6 +255,39 @@ func _build_garden() -> void:
 		var drift := cloud.create_tween().set_loops()
 		drift.tween_property(cloud, "position:x", spot.x + 1.5, 8.0).set_trans(Tween.TRANS_SINE)
 		drift.tween_property(cloud, "position:x", spot.x, 8.0).set_trans(Tween.TRANS_SINE)
+
+
+## The z of the surface a door or window is set into: the living-room wall,
+## or in the garden the front of the little house.
+func wall_z() -> float:
+	return HOUSE_FRONT_Z if world_id == "garden" else HOME_WALL_Z
+
+
+## The garden only shows its house when a round has a door or window in it, so
+## the only door on screen is one that can be tapped. Home always has its wall.
+func show_house(visible: bool) -> void:
+	if is_instance_valid(_house):
+		_house.visible = visible and world_id == "garden"
+
+
+func _make_house() -> Node3D:
+	var house := Node3D.new()
+	house.name = "House"
+	house.visible = false
+	var keep := _place
+	_place = house
+	var front := HOUSE_FRONT_Z
+	_box(Vector3(8.4, 3.6, 0.3), Vector3(0, 1.8, front - 0.15), _flat(Color(0.98, 0.86, 0.66)))
+	_box(Vector3(8.4, 0.3, 0.32), Vector3(0, 0.15, front - 0.14), _flat(Color(0.8, 0.52, 0.36)))
+	var roof := MeshInstance3D.new()
+	var prism := PrismMesh.new()
+	prism.size = Vector3(9.4, 1.8, 1.2)
+	roof.mesh = prism
+	roof.material_override = _flat(Color(0.86, 0.33, 0.27))
+	roof.position = Vector3(0, 4.5, front - 0.5)
+	house.add_child(roof)
+	_place = keep
+	return house
 
 
 # --- helpers -----------------------------------------------------------------

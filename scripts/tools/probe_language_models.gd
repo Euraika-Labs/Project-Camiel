@@ -2,13 +2,14 @@
 # Read-only check of the language world's 3D props and what each item shows:
 # every prop loads with visible geometry, a plain noun stands as a model, a
 # verb shows the object its round names (zoeken -> the chair), and property or
-# place words keep their picture card. Writes nothing, so it also runs in the
+# place words keep their picture card, and the door and window sit in the
+# wall (the garden shows its house for them) with their own tap areas. Writes nothing, so it also runs in the
 # shared checkout.
 extends SceneTree
 
 const WORLD := "res://scenes/language/world/world.tscn"
 const MODEL_DIR := "res://assets/language/models/"
-const PROPS := ["bal", "appel", "banaan", "brood", "water", "stoel", "tafel", "boom", "bloem", "auto", "gras", "plas"]
+const PROPS := ["bal", "appel", "banaan", "brood", "water", "stoel", "tafel", "boom", "bloem", "auto", "gras", "plas", "deur", "raam"]
 
 var _failures := 0
 
@@ -39,7 +40,7 @@ func _check_world() -> void:
 			{"id": "zoeken", "word": "zoeken", "visual": "stoel", "variant": "", "slot": 0},
 			{"id": "appel", "word": "appel", "visual": "appel", "variant": "", "slot": 1},
 			{"id": "groot", "word": "groot", "visual": "bal", "variant": "bal", "slot": 2},
-			{"id": "raam", "word": "raam", "visual": "raam", "variant": "", "slot": 3},
+			{"id": "hond", "word": "hond", "visual": "hond", "variant": "", "slot": 3},
 		],
 	})
 	await process_frame
@@ -49,10 +50,36 @@ func _check_world() -> void:
 	_check(items["zoeken"].model != null, "verb object stands as a model")
 	_check(items["appel"].model != null, "noun with a prop stands as a model")
 	_check(items["groot"].model == null and items["groot"].sprite != null, "property word keeps its card")
-	_check(items["raam"].model == null and items["raam"].sprite != null, "word without a prop keeps its card")
+	_check(items["hond"].model == null and items["hond"].sprite != null, "word without a prop keeps its card")
 	for id: String in ["zoeken", "appel"]:
 		_check(float(items[id].height) > 0.05 and float(items[id].width) > 0.05, "model sized to its cell: " + id)
 		_check(world.hit_rect(id).has_area(), "model has a tap area: " + id)
+	for world_id: String in ["home", "garden"]:
+		world.present({
+			"id": "probe_wall_" + world_id, "world": world_id, "context": "probe", "mode": "point", "action": "approach",
+			"items": [
+				{"id": "deur", "word": "deur", "visual": "deur", "variant": "", "slot": 0},
+				{"id": "tafel", "word": "tafel", "visual": "tafel", "variant": "", "slot": 1},
+				{"id": "raam", "word": "raam", "visual": "raam", "variant": "", "slot": 3},
+			],
+		})
+		await process_frame
+		await process_frame
+		items = world.get("_items")
+		var stage: Node3D = world.get("_stage")
+		for id: String in ["deur", "raam"]:
+			_check(bool(items[id].wall), "%s sits in the wall (%s)" % [id, world_id])
+			var root: Node3D = items[id].root
+			_check(absf(root.global_position.z - (float(stage.wall_z()) + 0.01)) < 0.01, "%s is at the wall (%s)" % [id, world_id])
+			var tap: Rect2 = world.hit_rect(id)
+			_check(tap.has_area() and tap.size.x > 40.0, "%s has a finger-sized tap area (%s): %s" % [id, world_id, tap])
+			_check(not tap.intersects(world.hit_rect("tafel")), "%s tap area stays off the floor items (%s)" % [id, world_id])
+			_check(Rect2(Vector2.ZERO, world.size).encloses(tap), "%s tap area is on screen (%s)" % [id, world_id])
+		_check(not bool(items["tafel"].wall), "the table stands on the floor (%s)" % world_id)
+		_check((items["deur"].model as Node3D).find_child("Leaf", true, false) != null, "the door has a leaf that can open")
+		if world_id == "garden":
+			var house := stage.get("_house") as Node3D
+			_check(house != null and house.visible, "the garden shows its house for a door or window")
 	host.queue_free()
 	await process_frame
 	if _failures == 0:
