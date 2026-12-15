@@ -34,6 +34,15 @@ const FILL_WIDTH := 0.86
 ## Where Camiel waits, as a fraction of the stage (centre, toward the back).
 ## Just in front of the wall or fence, above the row of pictures.
 const HOME_POINT := Vector2(0.5, 0.44)
+## Modelled props (scripts/tools/build_language_props.py); a word without one
+## keeps its card.
+const MODEL_DIR := "res://assets/language/models/"
+## How far each prop turns from facing the camera, in degrees.
+const MODEL_TURN := {"bal": 0.0, "appel": -15.0, "banaan": 0.0, "water": 0.0, "boom": 0.0, "bloem": 0.0, "auto": -28.0}
+## How much of the card height each prop may fill: props have depth, and a
+## tree should stand tall beside a flower. Words not listed use MODEL_FILL.
+const MODEL_FILL := 0.7
+const MODEL_FILL_BY_WORD := {"boom": 1.0, "stoel": 0.85, "bloem": 0.8, "gras": 0.55, "plas": 0.6, "water": 0.6, "appel": 0.55}
 
 var interactive := true
 
@@ -298,7 +307,11 @@ func _react(id: String) -> void:
 # --- items -------------------------------------------------------------------
 
 func _make_item(data: Dictionary) -> Dictionary:
-	var visual := String(data.get("word", data.get("visual", "")))
+	# Show what the round names (catalog.gd): a verb shows its object (water for
+	# drinken, the chair for zoeken), so "tik op de stoel" finds a chair. Only the
+	# property and place words draw their own picture around the carrier.
+	var word := String(data.get("word", ""))
+	var visual := word if Art.CARRIED.has(word) else String(data.get("visual", word))
 	var variant := String(data.get("variant", ""))
 	var root := Node3D.new()
 	root.name = "Item_" + String(data.get("id", ""))
@@ -317,24 +330,75 @@ func _make_item(data: Dictionary) -> Dictionary:
 	root.add_child(face)
 	var pivot := Node3D.new()
 	face.add_child(pivot)
-	var sprite := Sprite3D.new()
-	sprite.texture = Art.texture(visual, variant, CARD_PIXELS, String(data.get("visual", "")))
-	if sprite.texture == null:
-		sprite.texture = Art.texture(String(data.get("word", "")), variant, CARD_PIXELS)
-	sprite.shaded = false
-	sprite.double_sided = true
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Stand the card on the floor: its bottom edge at the pivot.
-	sprite.centered = true
-	sprite.offset = Vector2(0, CARD_PIXELS * 0.5)
-	pivot.add_child(sprite)
+	# A plain object with a modelled prop stands in the room as real 3D; every
+	# other picture (and any prop that fails to load) is a picture-book card.
+	var model := _make_model(visual) if variant.is_empty() else null
+	var sprite: Sprite3D = null
+	if model == null:
+		sprite = Sprite3D.new()
+		sprite.texture = Art.texture(visual, variant, CARD_PIXELS, String(data.get("visual", "")))
+		if sprite.texture == null:
+			sprite.texture = Art.texture(word, variant, CARD_PIXELS)
+		sprite.shaded = false
+		sprite.double_sided = true
+		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Stand the card on the floor: its bottom edge at the pivot.
+		sprite.centered = true
+		sprite.offset = Vector2(0, CARD_PIXELS * 0.5)
+		pivot.add_child(sprite)
+	else:
+		pivot.add_child(model)
 	return {
 		data = data, visual = visual, variant = variant, root = root, face = face, pivot = pivot,
-		sprite = sprite, shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0,
+		sprite = sprite, model = model, display = sprite if model == null else model,
+		shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0,
 		idle = null, home = Vector3.ZERO,
 	}
+
+
+## A holder around the prop's GLB, or null when the word has no model. The
+## holder is what idles and squashes; the prop inside is scaled by _layout().
+func _make_model(visual: String) -> Node3D:
+	var path := MODEL_DIR + visual + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return null
+	var holder := Node3D.new()
+	holder.name = "Model"
+	var prop := scene.instantiate() as Node3D
+	if prop == null:
+		return null
+	prop.name = "Prop"
+	# A three-quarter turn shows that it is a real thing with sides.
+	prop.rotation.y = deg_to_rad(MODEL_TURN.get(visual, -22.0))
+	holder.add_child(prop)
+	return holder
+
+
+## The prop's bounds in its holder's space, before layout scaling.
+static func _model_bounds(holder: Node3D) -> AABB:
+	var bounds := AABB()
+	var first := true
+	var prop := holder.get_node("Prop") as Node3D
+	var stack: Array[Node] = [prop]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mesh_node := node as MeshInstance3D
+			var to_holder := Transform3D.IDENTITY
+			var walk: Node = mesh_node
+			while walk != holder and walk is Node3D:
+				to_holder = (walk as Node3D).transform * to_holder
+				walk = walk.get_parent()
+			var box := to_holder * mesh_node.mesh.get_aabb()
+			bounds = box if first else bounds.merge(box)
+			first = false
+	return bounds
 
 
 func _clear_items() -> void:
@@ -373,18 +437,41 @@ func _layout(entrance: bool) -> void:
 		root.position = base
 		item.home = base
 		var face: Node3D = item.face
-		# Parallel to the image plane: square-on and never slanted, even at the edges.
-		face.global_basis = _camera.global_basis
 		var depth := (base - _camera.global_position).dot(-_camera.global_basis.z)
 		var metres_per_pixel := 2.0 * depth * tan(deg_to_rad(_camera.fov) * 0.5) / size.y
 		var target_px := minf(cell.size.y * FILL_HEIGHT, cell.size.x * FILL_WIDTH)
 		var height := target_px * metres_per_pixel
-		var sprite: Sprite3D = item.sprite
-		sprite.pixel_size = height / float(CARD_PIXELS)
-		item.height = height
-		item.width = height
 		var shadow: MeshInstance3D = item.shadow
-		shadow.scale = Vector3(height * 0.8, 1.0, height * 0.32)
+		if item.model != null:
+			# Upright on the floor, turned toward the lens only around the vertical.
+			var look := -_camera.global_basis.z
+			face.global_basis = Basis(Vector3.UP, atan2(-look.x, -look.z))
+			var prop := (item.model as Node3D).get_node("Prop") as Node3D
+			prop.scale = Vector3.ONE
+			prop.position = Vector3.ZERO
+			var bounds := _model_bounds(item.model)
+			var across := maxf(maxf(bounds.size.x, bounds.size.z), 0.001)
+			var fill: float = MODEL_FILL_BY_WORD.get(String(item.visual), MODEL_FILL)
+			var fit := minf(height * fill / maxf(bounds.size.y, 0.001),
+					cell.size.x * FILL_WIDTH * metres_per_pixel / across)
+			var centre := bounds.get_center()
+			prop.scale = Vector3.ONE * fit
+			# Front edge on the floor point, so the depth runs away from the lens
+			# and the prop never hangs below its cell.
+			prop.position = -Vector3(centre.x, bounds.position.y, bounds.end.z) * fit
+			item.height = bounds.size.y * fit
+			item.width = maxf(bounds.size.x * fit, item.height * 0.6)
+			shadow.scale = Vector3(item.width * 1.1, 1.0, bounds.size.z * fit * 1.1)
+			shadow.position.z = -bounds.size.z * fit * 0.5
+		else:
+			# Parallel to the image plane: square-on and never slanted, even at the edges.
+			face.global_basis = _camera.global_basis
+			var sprite: Sprite3D = item.sprite
+			sprite.pixel_size = height / float(CARD_PIXELS)
+			item.height = height
+			item.width = height
+			shadow.scale = Vector3(height * 0.8, 1.0, height * 0.32)
+			shadow.position.z = 0.0
 		_start_idle(item)
 		if entrance:
 			var pivot: Node3D = item.pivot
@@ -470,8 +557,11 @@ func _start_idle(item: Dictionary) -> void:
 	if old is Tween and old.is_valid():
 		old.kill()
 	var pivot: Node3D = item.pivot
-	var sprite: Sprite3D = item.sprite
+	# The card or the model holder; both are Node3Ds with the same handles.
+	var sprite: Node3D = item.display
 	sprite.position = Vector3.ZERO
+	sprite.rotation = Vector3.ZERO
+	sprite.scale = Vector3.ONE
 	var tween := sprite.create_tween().set_loops()
 	var lift := float(item.height)
 	match String(item.visual):
