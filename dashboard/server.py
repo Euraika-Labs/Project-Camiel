@@ -17,6 +17,7 @@ ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
     '/style.css': ('style.css', 'text/css; charset=utf-8'),
+    '/language.js': ('language.js', 'text/javascript; charset=utf-8'),
 }
 
 
@@ -84,7 +85,7 @@ def summarize(data):
     }
 
 
-def parse_upload(content_type, body):
+def parse_upload(content_type, body, parser=None):
     if '\r' in content_type or '\n' in content_type:
         raise InvalidProgress('Ongeldig uploadformaat.')
     message = BytesParser(policy=policy.default).parsebytes(
@@ -100,7 +101,7 @@ def parse_upload(content_type, body):
             or parts[0].get('Content-Transfer-Encoding') is not None):
         raise InvalidProgress('Upload precies één bestand in het file-veld.')
     # Filename is metadata only. It is never resolved or written to disk.
-    return parse_progress(parts[0].get_payload(decode=True))
+    return (parser or parse_progress)(parts[0].get_payload(decode=True))
 
 
 class DashboardServer(HTTPServer):
@@ -108,6 +109,8 @@ class DashboardServer(HTTPServer):
 
     def __init__(self, port=8765):
         self.progress = {'version': 1, 'entries': []}
+        from .language import empty_language
+        self.language = empty_language()
         super().__init__(('127.0.0.1', port), Handler)
 
     def get_request(self):
@@ -153,6 +156,9 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, self.server.progress)
         elif self.path == '/api/summary':
             self.respond(200, summarize(self.server.progress))
+        elif self.path == '/api/language':
+            from .language import summarize_language
+            self.respond(200, summarize_language(self.server.language))
         elif self.path in ASSETS:
             name, content_type = ASSETS[self.path]
             self.respond(200, Path(__file__).with_name(name).read_bytes(), content_type)
@@ -162,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local_request():
             return
-        if self.path != '/api/progress/import':
+        if self.path not in ('/api/progress/import', '/api/language/import'):
             self.respond(404, {'error': 'Pagina niet gevonden.'})
             return
         lengths = self.headers.get_all('Content-Length', [])
@@ -177,12 +183,21 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             if len(body) != length:
                 raise InvalidProgress('Upload is onvolledig.')
-            data = parse_upload(self.headers.get('Content-Type', ''), body)
+            parser = None
+            if self.path == '/api/language/import':
+                from .language import parse_language
+                parser = parse_language
+            data = parse_upload(self.headers.get('Content-Type', ''), body, parser)
         except (InvalidProgress, UnicodeError, ValueError, RecursionError) as exc:
             self.respond(400, {'error': str(exc)})
             return
         except (TimeoutError, socket.timeout):
             self.respond(408, {'error': 'Upload duurde te lang.'})
+            return
+        if self.path == '/api/language/import':
+            from .language import summarize_language
+            self.server.language = data
+            self.respond(200, summarize_language(data))
             return
         self.server.progress = data
         self.respond(200, data)

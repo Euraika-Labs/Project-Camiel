@@ -1,11 +1,19 @@
 <!doctype html>
 <html lang="nl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Camiel — Ouderdashboard</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Camiel — Ouderdashboard</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/language.js" defer></script></head>
 <body><main>
 <header><p class="eyebrow">CAMIEL · VOORTGANG</p><h1>Ouderdashboard</h1><p>Bekijk de afgeronde lessen van je kind, op je eigen apparaat.</p></header>
 <section aria-labelledby="upload-title"><h2 id="upload-title">Voortgang openen</h2><p>Kies het bestand <strong>progress.json</strong> uit het spel. Je spelvoortgang blijft ongewijzigd. De weergave verdwijnt wanneer je de dashboardserver stopt.</p>
 <form id="upload"><label for="file">Voortgangsbestand (maximaal 2 MiB)</label><input id="file" name="file" type="file" accept=".json,application/json" required><button type="submit">Voortgang bekijken</button></form><p id="status" role="status" aria-live="polite">Voortgang laden…</p></section>
 <section aria-labelledby="summary-title"><h2 id="summary-title">Overzicht</h2><p>Elke lesafronding telt mee, ook als dezelfde les opnieuw is gespeeld.</p><dl class="cards"><div><dt>Afgeronde lessen</dt><dd id="lessons">0</dd></div><div><dt>Verdiende sterren</dt><dd id="stars">0</dd></div><div><dt>Totale speeltijd</dt><dd id="time">0 seconden</dd></div><div><dt>Laatste afronding</dt><dd id="last">Nog geen</dd></div></dl><h3>Sterrenverdeling</h3><p id="breakdown"></p><p class="note">Het huidige spel geeft drie sterren per afronding. Dit is geen beoordeling van vaardigheid. Datums volgen de lokale klok van het spel.</p></section>
 <section aria-labelledby="history-title"><h2 id="history-title">Lesgeschiedenis</h2><p id="empty">Nog geen voortgang. Kies hierboven een bestand.</p><div class="table-wrap"><table><caption>Alle afrondingen in opgeslagen volgorde</caption><thead><tr><th scope="col">Les</th><th scope="col">Sterren</th><th scope="col">Speeltijd</th><th scope="col">Afgerond op</th></tr></thead><tbody id="history"></tbody></table></div></section>
+<section aria-labelledby="language-title" id="language"><h2 id="language-title">Taalwereld</h2><p>Kies het bestand <strong>language_progress.json</strong>. In het spel vind je het via <em>Voor ouders → Bewaar voor het ouderdashboard</em>. Het spelbestand wordt niet gewijzigd.</p>
+<form id="language-upload"><label for="language-file">Taalvoortgang (maximaal 2 MiB)</label><input id="language-file" name="file" type="file" accept=".json,application/json" required><button type="submit">Taalvoortgang bekijken</button></form><p id="language-status" role="status" aria-live="polite"></p>
+<div id="language-profiles" class="profile-tabs" role="group" aria-label="Speler"></div>
+<dl class="cards" id="language-counts"></dl>
+<h3>Thuistips</h3><ul id="language-tips" class="tips"></ul>
+<h3>Samen thuis spelen</h3><div id="language-activity" class="activity"></div>
+<h3>Woorden</h3><p id="language-empty">Nog geen taalvoortgang geladen.</p><div class="table-wrap"><table><caption>Woorden die al in het spel voorkwamen</caption><thead><tr><th scope="col">Woord</th><th scope="col">Stand</th><th scope="col">Zelf</th><th scope="col">Met hulp</th><th scope="col">Situaties</th></tr></thead><tbody id="language-words"></tbody></table></div>
+<p class="note">"Herkent zelf" betekent: zonder hulp aangewezen in minstens twee verschillende situaties. Vrij ontdekken, voordoen en nazeggen tellen niet mee. Er wordt geen spraak opgenomen.</p></section>
 <footer>Alleen lokaal · Geen accounts · Geen externe verbindingen</footer>
 </main></body></html>
