@@ -7,17 +7,12 @@
   "noise_scale": 0.45,
   "noise_w_scale": 0.45,
   "format": "PCM WAV mono 22050 Hz 16-bit",
-  "language_world": {
-    "prefix": "tw_",
-    "voice": "nl_BE-nathalie-medium",
-    "note": "tw_* lines; the other clips keep the voice above"
-  },
   "clips": {
     "title": "Hallo! Ik ben Camiel. Druk op spelen om te beginnen.",
     "main_menu": "Welkom! Kies Start om te oefenen, of kies Lessen. Bij Instellingen kun je het geluid aanpassen.",
     "menu_continue": "Welkom terug! Kies Verder spelen om door te gaan. Bij Lessen kies je zelf een opdracht.",
     "menu_garden": "Welkom terug! Het tuinfeest staat klaar. Je kunt ook een les opnieuw spelen.",
-    "lesson_select": "Kies een les. Bovenaan kies je hoofdstuk één of hoofdstuk twee. Een nieuwe les gaat open als je de les ervoor hebt gespeeld.",
+    "lesson_select": "Kies een les. Bovenaan kies je hoofdstuk één, hoofdstuk twee of de Taalwereld. Een nieuwe les gaat open als je de les ervoor hebt gespeeld.",
     "intro": "Loop met de pijltjes. Spring met de spatiebalk. Ga naar de gouden bol.",
     "intro_touch": "Sleep het gele rondje. Tik op de pijl om te springen. Ga naar de gouden bol.",
     "intro_ball": "Ga naar de gouden bol.",
