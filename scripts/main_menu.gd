@@ -13,6 +13,15 @@ var _start_path := INTRO_LEVEL_PATH
 func _ready() -> void:
 	VoiceManager.bind_scene(self, _configure_primary_action())
 	_add_settings_button()
+	var tile := preload("res://scripts/language/game/tile.gd").make(
+		"explore", "Taalwereld", _open_scene.bind("res://scenes/language/game/language_game.tscn"),
+		Color("ffdf82"), true)
+	tile.name = "LanguageButton"
+	add_child(tile)
+	tile.focus_previous = tile.get_path_to($SettingsButton)
+	tile.focus_next = tile.get_path_to(%StartButton)
+	%StartButton.focus_neighbor_right = %StartButton.get_path_to(tile)
+	tile.focus_neighbor_left = tile.get_path_to(%StartButton)
 	ScreenLayout.layout_changed.connect(_layout_screen)
 	_layout_screen(ScreenLayout.portrait)
 	ProgressTracker.progress_changed.connect(_configure_primary_action)
@@ -63,6 +72,10 @@ func _sync_volume_sliders() -> void:
 func _layout_screen(portrait: bool) -> void:
 	var picture := Vector4(0, 0, 1, 0.31) if portrait else Vector4(0.55, 0, 1, 1)
 	var options := Vector4(0, 0.31, 1, 1) if portrait else Vector4(0, 0, 0.55, 1)
+	if portrait:
+		ScreenLayout.place($LanguageButton, Vector4.ZERO, Vector4(20, 24, 246, 112))
+	else:
+		ScreenLayout.place($LanguageButton, Vector4(1, 1, 1, 1), Vector4(-272, -132, -24, -24))
 	ScreenLayout.place($CamielPortrait, picture)
 	ScreenLayout.place($CenterContainer, options)
 	var settings: Button = $SettingsButton
