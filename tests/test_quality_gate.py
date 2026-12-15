@@ -31,6 +31,13 @@ class QualityGateTests(unittest.TestCase):
     def assert_has_code(self, findings, code):
         self.assertIn(code, {finding.code for finding in findings})
 
+    def test_only_empty_godot_directory_marker_is_allowed(self):
+        findings = self.run_gate({"art/.gdignore": "", "empty.gd": "", "other.gdignore": ""})
+        self.assertEqual(
+            {item.path for item in findings if item.code == "empty-file"},
+            {"empty.gd", "other.gdignore"},
+        )
+
     def test_blocks_ai_disclaimer_text(self):
         findings = self.run_gate(
             {

@@ -1,0 +1,6 @@
+{
+  "calibrated": false,
+  "boot_ms": 8000,
+  "_note": "Normalized (0..1) tap coordinates per orientation and adventure id. Steps: {tap:[x,y],wait_ms,screenshot}, {reload:true}, {wait_ms}. Fill in after viewing the first screenshots; set calibrated=true only when every route is filled and verified.",
+  "orientations": { "landscape": {}, "short_landscape": {}, "portrait": {} }
+}
