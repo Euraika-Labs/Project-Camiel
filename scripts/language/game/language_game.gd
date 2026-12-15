@@ -8,7 +8,15 @@ const Catalog := preload("res://scripts/language/content/catalog.gd")
 const Tile := preload("res://scripts/language/game/tile.gd")
 const World := preload("res://scenes/language/world/world.tscn")
 const ParentPanel := preload("res://scenes/language/progress/parent_panel.tscn")
-const MENU := "res://scenes/main_menu.tscn"
+## The Taalwereld lives in the Lessen screen as its own tab; leaving returns there.
+const MENU := "res://scenes/lesson_select.tscn"
+
+## What to open straight away, set by the Lessen screen just before it changes
+## scene: "adventure:<id>", "explore:home", "explore:garden", "practice" or
+## "parent". Empty shows the overview. Read once, then cleared.
+static var launch := ""
+## Set on the way out so the Lessen screen reopens its Taalwereld tab.
+static var returning := false
 
 enum Phase { OVERVIEW, PROMPT, WAIT, RESPONSE, SAY, FINISHED, PARENT, LEAVING }
 
@@ -26,6 +34,8 @@ var _generation := 0
 var _moving_to := ""
 var _advance := false
 var _title := Label.new()
+## Opened from a Lessen card: back goes straight back to Lessen.
+var _launched := false
 var _repeat: Button
 var _parents: Button
 var _next: Button
@@ -63,6 +73,25 @@ func _ready() -> void:
 	_title.clip_text = true
 	_overview()
 	VoiceManager.bind_scene(self, "tw_welcome")
+	if not launch.is_empty():
+		_launched = true
+		# Deferred after bind_scene's own deferred welcome: _present() stops it.
+		_open_launch.call_deferred(launch)
+		launch = ""
+
+
+func _open_launch(target: String) -> void:
+	var kind := target.get_slice(":", 0)
+	var id := target.get_slice(":", 1)
+	match kind:
+		"adventure":
+			start_adventure(id)
+		"explore":
+			start_explore(id)
+		"practice":
+			_practice()
+		"parent":
+			_open_parent()
 
 
 func current_round() -> Dictionary:
@@ -310,6 +339,9 @@ func _close_parent() -> void:
 		if is_instance_valid(_panel):
 			_panel.queue_free()
 		_panel = null
+		if _launched:
+			_leave()
+			return
 		_overview()
 		repeat_prompt()
 
@@ -327,13 +359,21 @@ func _back() -> void:
 		Phase.PARENT:
 			_close_parent()
 		Phase.OVERVIEW:
-			_reset()
-			_phase = Phase.LEAVING
-			transition_requested.emit(MENU)
-			get_tree().change_scene_to_file.call_deferred(MENU)
+			_leave()
 		_:
+			if _launched:
+				_leave()
+				return
 			_overview()
 			repeat_prompt()
+
+
+func _leave() -> void:
+	_reset()
+	_phase = Phase.LEAVING
+	returning = true
+	transition_requested.emit(MENU)
+	get_tree().change_scene_to_file.call_deferred(MENU)
 
 
 func _exit_tree() -> void:

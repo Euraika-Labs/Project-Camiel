@@ -82,9 +82,43 @@ func _check_world() -> void:
 			_check(house != null and house.visible, "the garden shows its house for a door or window")
 	host.queue_free()
 	await process_frame
+	await _check_lessons_tab()
 	if _failures == 0:
 		print("probe_language_models: OK")
 	quit(1 if _failures > 0 else 0)
+
+
+## The Taalwereld is a tab in the Lessen screen (not a separate menu button):
+## ten activity cards outside the lesson grid, each opening its activity.
+func _check_lessons_tab() -> void:
+	var screen: Control = (load("res://scenes/lesson_select.tscn") as PackedScene).instantiate()
+	root.add_child(screen)
+	await process_frame
+	var tab := screen.find_child("LanguageTab", true, false) as Button
+	_check(tab != null, "the Lessen screen has a Taalwereld tab")
+	var grid := screen.find_child("LanguageGrid", true, false) as GridContainer
+	_check(grid != null and grid.get_child_count() == 10, "the Taalwereld tab holds ten activity cards")
+	_check(screen.find_child("LessonGrid", true, false).get_child_count() == 50, "the lesson grid still holds the 50 lessons only")
+	if tab != null and grid != null:
+		tab.pressed.emit()
+		await process_frame
+		_check(grid.is_visible_in_tree(), "the Taalwereld tab shows its cards")
+		_check(not (screen.find_child("LessonScroll", true, false) as Control).visible, "the Taalwereld tab hides the lessons")
+		var game: GDScript = load("res://scripts/language/game/language_game.gd")
+		var card := grid.get_node("Language_honger") as Button
+		_check(card != null, "the honger adventure has a card")
+		if card != null:
+			screen.set("_transitioning", true)  # record the launch without changing scene
+			screen.call("_on_language_card_pressed", "adventure:honger")
+			_check(String(game.get("launch")) == "", "a busy screen launches nothing")
+			screen.set("_transitioning", false)
+	var menu: Control = (load("res://scenes/main_menu.tscn") as PackedScene).instantiate()
+	root.add_child(menu)
+	await process_frame
+	_check(menu.find_child("LanguageButton", true, false) == null, "the main menu has no separate Taalwereld button")
+	menu.queue_free()
+	screen.queue_free()
+	await process_frame
 
 
 func _has_mesh(node: Node) -> bool:

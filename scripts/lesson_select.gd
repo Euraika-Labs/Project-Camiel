@@ -30,6 +30,16 @@ const LESSONS := LESSON_CATALOG.LESSONS
 const LESSON_CARD := preload("res://scenes/ui/lesson_card.tscn")
 const MAIN_MENU_PATH := "res://scenes/main_menu.tscn"
 
+## The Taalwereld (language world) is the last tab, after the chapters. Its
+## cards open one activity straight away; they are not lessons, so they live
+## outside LESSONS and %LessonGrid and never touch lesson progress.
+const LANGUAGE_GAME := preload("res://scripts/language/game/language_game.gd")
+const LANGUAGE_PATH := "res://scenes/language/game/language_game.tscn"
+const LANGUAGE_CATALOG := preload("res://scripts/language/content/catalog.gd")
+const LANGUAGE_ART := preload("res://scripts/language/world/art.gd")
+## The tab index of the Taalwereld: one past the last chapter.
+const LANGUAGE_TAB := 2  # == LESSON_CATALOG.CHAPTERS.size(); checked in _ready()
+
 # ── Private state ────────────────────────────────────────────────
 
 var _transitioning := false
@@ -39,14 +49,20 @@ var _buttons: Array[Button] = []
 var _shown: Array[Button] = []
 var _chapter_tabs: Array[Button] = []
 var _chapter := 0
+## The Taalwereld cards, in their own scroll window beside the lesson grid.
+var _language_buttons: Array[Button] = []
+var _language_scroll: ScrollContainer
+var _language_grid: GridContainer
 
 
 # ── Lifecycle ────────────────────────────────────────────────────
 
 func _ready() -> void:
 	VoiceManager.bind_scene(self, "lesson_select")
+	assert(LANGUAGE_TAB == LESSON_CATALOG.CHAPTERS.size(), "the Taalwereld tab follows the last chapter")
 	_build_buttons()
 	_build_chapter_tabs()
+	_build_language_cards()
 	_chapter = _start_chapter()
 	_show_chapter(_chapter, false)
 	_refresh_progress()
@@ -92,9 +108,9 @@ func _build_chapter_tabs() -> void:
 	tabs.name = "ChapterTabs"
 	tabs.add_theme_constant_override("separation", 12)
 	var group := ButtonGroup.new()
-	for chapter in LESSON_CATALOG.CHAPTERS.size():
+	for chapter in LESSON_CATALOG.CHAPTERS.size() + 1:
 		var tab := Button.new()
-		tab.name = "Chapter%dTab" % (chapter + 1)
+		tab.name = "LanguageTab" if chapter == LANGUAGE_TAB else "Chapter%dTab" % (chapter + 1)
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -116,8 +132,51 @@ func _build_chapter_tabs() -> void:
 	content.move_child(tabs, %LessonScroll.get_index())
 
 
+## One card per Taalwereld activity: the six adventures, free exploring at
+## home and in the garden, practice and the parents' view.
+func _build_language_cards() -> void:
+	_language_scroll = ScrollContainer.new()
+	_language_scroll.name = "LanguageScroll"
+	_language_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_language_scroll.visible = false
+	_language_grid = GridContainer.new()
+	_language_grid.name = "LanguageGrid"
+	_language_grid.add_theme_constant_override("h_separation", 20)
+	_language_grid.add_theme_constant_override("v_separation", 20)
+	_language_scroll.add_child(_language_grid)
+	var content: Node = %LessonScroll.get_parent()
+	content.add_child(_language_scroll)
+	content.move_child(_language_scroll, %LessonScroll.get_index() + 1)
+	var entries: Array[Dictionary] = []
+	for adventure: Dictionary in LANGUAGE_CATALOG.adventures():
+		entries.append({"id": String(adventure["id"]), "label": String(adventure["title"]), "caption": "Verhaal",
+			"icon": "stars", "art": String(adventure.get("icon", adventure["id"])), "launch": "adventure:" + String(adventure["id"])})
+	entries.append({"id": "home", "label": "Thuis", "caption": "Ontdekken", "icon": "home", "art": "home", "launch": "explore:home"})
+	entries.append({"id": "garden", "label": "Tuin", "caption": "Ontdekken", "icon": "walk", "art": "garden", "launch": "explore:garden"})
+	entries.append({"id": "practice", "label": "Woordjes oefenen", "caption": "Oefenen", "icon": "play", "art": "play", "launch": "practice"})
+	entries.append({"id": "parent", "label": "Woordvoortgang", "caption": "Voor ouders", "icon": "medal", "art": "parent", "launch": "parent"})
+	for entry in entries:
+		var button := LESSON_CARD.instantiate() as Button
+		button.name = "Language_" + entry["id"]
+		# Like the lesson cards: the small line says what kind ("Les 1" there,
+		# "Verhaal" here), the large line is the name.
+		button.label_text = entry["caption"]
+		button.icon_kind = entry["icon"]
+		button.caption = entry["label"]
+		button.accessibility_name = "%s, %s" % [entry["label"], entry["caption"]]
+		var illustration: TextureRect = button.get_node("%Illustration")
+		illustration.texture = LANGUAGE_ART.icon(entry["art"])
+		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_language_grid.add_child(button)
+		button.pressed.connect(_on_language_card_pressed.bind(String(entry["launch"])))
+		_language_buttons.append(button)
+
+
 ## Opens the chapter that holds the next lesson to play.
 func _start_chapter() -> int:
+	if LANGUAGE_GAME.returning:
+		LANGUAGE_GAME.returning = false
+		return LANGUAGE_TAB
 	var next := LESSON_CATALOG.next_unfinished_index(ProgressTracker.completed_lesson_ids())
 	return LESSON_CATALOG.chapter_of(next) if next >= 0 else 0
 
@@ -125,14 +184,22 @@ func _start_chapter() -> int:
 func _show_chapter(chapter: int, focus_first := true) -> void:
 	_chapter = chapter
 	_shown.clear()
+	var language := chapter == LANGUAGE_TAB
+	%LessonScroll.visible = not language
+	if _language_scroll != null:
+		_language_scroll.visible = language
 	for index in _buttons.size():
-		var inside := LESSON_CATALOG.chapter_of(index) == chapter
+		var inside := not language and LESSON_CATALOG.chapter_of(index) == chapter
 		_buttons[index].visible = inside
 		if inside:
 			_shown.append(_buttons[index])
+	if language:
+		_shown.append_array(_language_buttons)
 	for tab_index in _chapter_tabs.size():
 		_chapter_tabs[tab_index].set_pressed_no_signal(tab_index == chapter)
 	%LessonScroll.scroll_vertical = 0
+	if _language_scroll != null:
+		_language_scroll.scroll_vertical = 0
 	_wire_focus_order()
 	if focus_first and not _shown.is_empty():
 		_shown[0].grab_focus()
@@ -174,14 +241,16 @@ func _layout_screen(portrait: bool) -> void:
 		card_size.y = 172.0
 		photo_height = 86.0
 	for chapter in _chapter_tabs.size():
-		var info: Dictionary = LESSON_CATALOG.CHAPTERS[chapter]
+		var info: Dictionary = {"title": "Taalwereld", "subtitle": "Woordjes"} if chapter == LANGUAGE_TAB else LESSON_CATALOG.CHAPTERS[chapter]
 		# Two short lines fit a narrow phone; one line reads easier on a wide screen.
 		_chapter_tabs[chapter].text = "%s%s%s" % [info["title"], "
 " if portrait else " · ", info["subtitle"]]
 		_chapter_tabs[chapter].custom_minimum_size = Vector2(0, 60 if portrait else 50)
-	for button: Button in _buttons:
+	for button: Button in _buttons + _language_buttons:
 		button.custom_minimum_size = card_size
 		button.get_node("%Photo").custom_minimum_size.y = photo_height
+	if _language_grid != null:
+		_language_grid.columns = %LessonGrid.columns
 	# The grid scrolls inside whatever height is left between heading and footer.
 	var columns: int = %LessonGrid.columns
 	var footer_room := (104.0 if ScreenLayout.short_landscape else 90.0)
@@ -190,6 +259,8 @@ func _layout_screen(portrait: bool) -> void:
 	%LessonScroll.custom_minimum_size = Vector2(
 		columns * card_size.x + (columns - 1) * 20.0 + 18.0,
 		maxf(card_size.y, free_height))
+	if _language_scroll != null:
+		_language_scroll.custom_minimum_size = %LessonScroll.custom_minimum_size
 	var footer_height := 104.0 if ScreenLayout.short_landscape else 90.0
 	%BackButton.custom_minimum_size.y = footer_height
 	%CelebrationButton.custom_minimum_size.y = footer_height
@@ -246,6 +317,14 @@ func _on_lesson_card_pressed(button: Button, target_path: String) -> void:
 		_nudge_locked(button)
 		return
 	_on_lesson_button_pressed(target_path)
+
+
+## A Taalwereld card tells the language game what to open, then goes there.
+func _on_language_card_pressed(target: String) -> void:
+	if _transitioning:
+		return
+	LANGUAGE_GAME.launch = target
+	_on_lesson_button_pressed(LANGUAGE_PATH)
 
 
 func _nudge_locked(button: Button) -> void:
