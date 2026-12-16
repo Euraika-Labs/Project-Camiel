@@ -52,6 +52,10 @@ const WALL_TAP_MARGIN := 0.12
 ## How much of the card height each prop may fill: props have depth, and a
 ## tree should stand tall beside a flower. Words not listed use MODEL_FILL.
 const MODEL_FILL := 0.7
+## How far Camiel keeps from a prop's footprint when he walks around it.
+const WALK_CLEARANCE := 0.2
+## Near where a walk starts and ends he may brush the prop he stands beside.
+const WALK_FREE_END := 0.5
 const MODEL_FILL_BY_WORD := {"boom": 1.0, "stoel": 0.85, "bloem": 0.8, "gras": 0.55, "plas": 0.6, "water": 0.6, "appel": 0.55,
 	"hond": 0.8, "kat": 0.8, "konijn": 0.8, "beer": 0.8, "pop": 0.85, "vogel": 0.7, "slapen": 0.75}
 ## How much of its cell "klein" fills, compared with the carrier on its own.
@@ -165,9 +169,7 @@ func approach(item_id: String, action: String) -> void:
 	_drop_carried()
 	var item: Dictionary = _items[item_id]
 	var root: Node3D = item.root
-	_camiel.go_to(_beside(item))
-	await _camiel.reached
-	if generation != _generation:
+	if not await _walk(_beside(item), generation):
 		return
 	_camiel.face(root.global_position)
 	arrived.emit(item_id)
@@ -213,9 +215,8 @@ func highlight(item_id: String, level: int) -> void:
 	if level >= 3 and not _busy:
 		_generation += 1
 		var generation := _generation
-		_camiel.go_to(_beside(item))
-		await _camiel.reached
-		if generation == _generation and _hint_id == item_id:
+		var there: bool = await _walk(_beside(item), generation)
+		if there and _hint_id == item_id:
 			_camiel.face(root.global_position)
 			_camiel.nod(2, 0.6)
 
@@ -388,7 +389,7 @@ func _make_item(data: Dictionary) -> Dictionary:
 		data = data, visual = visual, variant = variant, root = root, face = face, pivot = pivot,
 		sprite = sprite, model = model, display = sprite if model == null else model, parts = [],
 		wall = model != null and WALL_SLOTS.has(visual),
-		shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0,
+		shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0, depth = 0.2,
 		idle = null, home = Vector3.ZERO,
 	}
 
@@ -581,6 +582,7 @@ func _layout(entrance: bool) -> void:
 			prop.position = -Vector3(centre.x, bounds.position.y, bounds.end.z) * fit
 			item.height = bounds.size.y * fit
 			item.width = maxf(bounds.size.x * fit, item.height * 0.6)
+			item.depth = bounds.size.z * fit
 			shadow.scale = Vector3(item.width * 1.1, 1.0, bounds.size.z * fit * 1.1)
 			shadow.position.z = -bounds.size.z * fit * 0.5
 		else:
@@ -590,6 +592,7 @@ func _layout(entrance: bool) -> void:
 			sprite.pixel_size = height / float(CARD_PIXELS)
 			item.height = height
 			item.width = height
+			item.depth = 0.2
 			shadow.scale = Vector3(height * 0.8, 1.0, height * 0.32)
 			shadow.position.z = 0.0
 		_start_idle(item)
@@ -603,7 +606,7 @@ func _layout(entrance: bool) -> void:
 		_placed_camiel = true
 		_camiel.place_at(_home_point())
 	elif not _busy and not _camiel.is_walking():
-		_camiel.go_to(_home_point())
+		_walk(_home_point(), _generation)
 
 
 ## How much of its cell a prop fills: its own share, or for "groot"/"klein"
@@ -715,11 +718,75 @@ func _home_point() -> Vector3:
 
 func _send_camiel_home() -> void:
 	if _placed_camiel:
-		_camiel.go_to(_home_point())
 		var generation := _generation
-		await _camiel.reached
-		if generation == _generation and not _busy:
+		var home: bool = await _walk(_home_point(), generation)
+		if home and not _busy:
 			_camiel.face(_camera.global_position)
+
+
+## Walks Camiel to a spot around the things standing on the floor, so he
+## never trots straight through them. False when a newer action took over.
+func _walk(to: Vector3, generation: int) -> bool:
+	for point in _route(_camiel.global_position, to):
+		_camiel.go_to(point)
+		await _camiel.reached
+		if generation != _generation:
+			return false
+	return true
+
+
+## The way from one floor spot to another: straight when nothing is in the
+## way, otherwise across to the clearest lane between (or beside) the props,
+## along it, and on to the spot.
+func _route(from: Vector3, to: Vector3) -> Array[Vector3]:
+	var blockers: Array[Rect2] = []
+	for id in _order:
+		var item: Dictionary = _items[id]
+		if item.wall or id == _carried_id:
+			continue
+		var home: Vector3 = item.home
+		var half := Vector2(float(item.width) * 0.5, float(item.depth) * 0.5) + Vector2.ONE * WALK_CLEARANCE
+		blockers.append(Rect2(Vector2(home.x, home.z - float(item.depth) * 0.5) - half, half * 2.0))
+	# Right at the start and the goal he may brush the prop he stands beside.
+	var ends: Array[Vector3] = [from, to]
+	var straight: Array[Vector3] = [to]
+	if not _blocked(from, to, blockers, ends):
+		return straight
+	var lanes: Array[float] = []
+	var sorted := blockers.duplicate()
+	sorted.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+	for i in sorted.size() - 1:
+		if sorted[i + 1].position.x > sorted[i].end.x:
+			lanes.append((sorted[i].end.x + sorted[i + 1].position.x) * 0.5)
+	lanes.append(sorted[0].position.x - 0.2)
+	lanes.append(sorted[-1].end.x + 0.2)
+	var best: Array[Vector3] = []
+	var best_length := INF
+	for x in lanes:
+		var path: Array[Vector3] = [Vector3(x, 0.0, from.z), Vector3(x, 0.0, to.z), to]
+		var length := 0.0
+		var at := from
+		var clear := true
+		for point in path:
+			clear = clear and not _blocked(at, point, blockers, ends)
+			length += at.distance_to(point)
+			at = point
+		if clear and length < best_length:
+			best = path
+			best_length = length
+	return best if not best.is_empty() else straight
+
+
+static func _blocked(from: Vector3, to: Vector3, blockers: Array[Rect2], ends: Array[Vector3]) -> bool:
+	var steps := maxi(1, ceili(from.distance_to(to) / 0.08))
+	for i in steps + 1:
+		var at := from.lerp(to, float(i) / steps)
+		if at.distance_to(ends[0]) < WALK_FREE_END or at.distance_to(ends[1]) < WALK_FREE_END:
+			continue
+		for box in blockers:
+			if box.has_point(Vector2(at.x, at.z)):
+				return true
+	return false
 
 
 ## Just behind the picture, on the side toward the middle, so he stays in
@@ -935,9 +1002,7 @@ func _perform(item_id: String, action: String, generation: int) -> void:
 			var lift := pivot.create_tween()
 			lift.tween_property(pivot, "scale", Vector3.ONE * 0.45, 0.25)
 			var front := _floor_point(Vector2(size.x * 0.5, size.y * 0.8))
-			_camiel.go_to(front)
-			await _camiel.reached
-			if generation != _generation:
+			if not await _walk(front, generation):
 				return
 			_camiel.face(_camera.global_position)
 			_carried_id = ""

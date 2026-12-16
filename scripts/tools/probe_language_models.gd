@@ -206,6 +206,43 @@ func _check_motion(world: Control) -> void:
 	var on_top: Node3D = (items["op"].model as Node3D).get_node("Prop").get_child(1)
 	var below: Node3D = (items["onder"].model as Node3D).get_node("Prop").get_child(1)
 	_check(on_top.position.y > 0.9 and below.position.y < 0.05, "op puts the cat on the table, onder under it")
+	await _check_route(world)
+
+
+## From right in front of a prop to right behind it, Camiel's way goes
+## around the props instead of through them.
+func _check_route(world: Control) -> void:
+	world.present({
+		"id": "probe_route", "world": "home", "context": "probe", "mode": "point", "action": "give",
+		"items": [
+			{"id": "tafel", "word": "tafel", "visual": "tafel", "variant": "", "slot": 0},
+			{"id": "stoel", "word": "stoel", "visual": "stoel", "variant": "", "slot": 1},
+			{"id": "brood", "word": "brood", "visual": "brood", "variant": "", "slot": 2},
+			{"id": "beer", "word": "beer", "visual": "beer", "variant": "", "slot": 3},
+		],
+	})
+	await process_frame
+	await process_frame
+	var items: Dictionary = world.get("_items")
+	# Straight from just in front of the bread to just behind it would cross it.
+	var bread: Vector3 = items["brood"].home
+	var front := bread + Vector3(0.0, 0.0, 1.0)
+	var goal := bread - Vector3(0.0, 0.0, float(items["brood"].depth) + 0.8)
+	var route: Array = world.call("_route", front, goal)
+	var through: Array[String] = []
+	var at := front
+	for point: Vector3 in route:
+		for i in 41:
+			var p := at.lerp(point, i / 40.0)
+			if p.distance_to(goal) < 0.5:
+				continue
+			for id: String in ["tafel", "stoel", "brood", "beer"]:
+				var home: Vector3 = items[id].home
+				if absf(p.x - home.x) < float(items[id].width) * 0.5 and p.z < home.z and p.z > home.z - float(items[id].depth):
+					if not id in through:
+						through.append(id)
+		at = point
+	_check(through.is_empty(), "Camiel walks around the props, not through them (through: %s)" % [through])
 
 
 func _has_mesh(node: Node) -> bool:

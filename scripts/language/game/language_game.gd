@@ -20,7 +20,9 @@ static var returning := false
 
 enum Phase { OVERVIEW, PROMPT, WAIT, RESPONSE, SAY, FINISHED, PARENT, LEAVING }
 
-var _store := preload("res://scripts/language/progress/store.gd").new()
+const STORE := preload("res://scripts/language/progress/store.gd")
+## Made in _ready(): a node made here would leak if the scene is freed unused.
+var _store: STORE
 var _world: Variant
 var _panel: Variant
 var _phase := Phase.OVERVIEW
@@ -33,7 +35,7 @@ var _elapsed := 0.0
 var _generation := 0
 var _moving_to := ""
 var _advance := false
-var _title := Label.new()
+var _title: Label
 ## Opened from a Lessen card: back goes straight back to Lessen.
 var _launched := false
 var _repeat: Button
@@ -43,6 +45,8 @@ var _again: Button
 
 
 func _ready() -> void:
+	_store = STORE.new()
+	_title = Label.new()
 	_store.name = "LanguageStore"
 	add_child(_store)
 	for adventure in Catalog.adventures():
