@@ -173,6 +173,9 @@ def check_empty_files(root: Path, files: Iterable[Path]) -> list[Finding]:
     findings: list[Finding] = []
     for relative in files:
         path = root / relative
+        # Godot detects this directory marker by presence alone, not contents.
+        if relative.name == ".gdignore":
+            continue
         if path.is_file() and path.stat().st_size == 0:
             findings.append(Finding("empty-file", relative.as_posix(), 1, "Tracked file is empty."))
     return findings

@@ -7,6 +7,7 @@ Deze handleidingen beschrijven de **3D-werkversie alpha-v0.0.45**. De ontwikkels
 - [Snel starten en bediening](quick-start.md)
 - [Projectoverzicht](project-overview.md)
 - [Ouders en leerkrachten](parent-teacher-notes.md)
+- [Samen spelen: observatieblad voor taal en bediening](speelproef-taal.md)
 - [Lokaal ouderdashboard](parent-dashboard.md)
 - [Toegankelijkheid en bewijsgrenzen](accessibility-report.md)
 - [Roadmap en acceptatie](roadmap.md)

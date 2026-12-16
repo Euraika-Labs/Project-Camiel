@@ -5,6 +5,10 @@
 
 Project Camiel is een Nederlandstalig educatief 3D-spel in Godot, met Camiel de Berner sennenhond. Het ontwerp richt zich op jonge kinderen die zelfstandig kunnen spelen.
 
+## Taalwereld in de werkmap
+
+Kies **Lessen** en dan bovenaan het tabblad **Taalwereld · Woordjes** voor zes avonturen, vrij ontdekken in huis of tuin en adaptief oefenen met 40 woorden. Elk woord staat als bewegend 3D-voorwerp in de kamer of tuin. Tik erop: Camiel loopt erheen en je hoort Nederlands met dezelfde Vlaamse stem als in de rest van het spel. Geen joystick, microfoon of account nodig. De 50 bewegingslessen blijven apart beschikbaar. Zie [spelen en voortgang](docs/quick-start.md#taalwereld) en [samen uitproberen](docs/speelproef-taal.md). De onderstaande releasegegevens beschrijven eerdere builds.
+
 ## Ontwikkelstatus
 
 De huidige werkversie is **alpha-v0.0.45**. In de intro laat Camiel zien en horen hoe je loopt en springt. Daarna volg je stapstenen naar de eindring en speel je door naar de lessen en het tuinfeest. Na een herstart gaat **Verder spelen** door naar de eerste onafgeronde les. Er zijn 50 lessen in twee hoofdstukken: hoofdstuk 1 (les 1–25) blijft binnen vijf, hoofdstuk 2 (les 26–50) gaat tot tien en heeft patronen, meer kleuren en meer maten. Elke les heeft een eigen beeld op de leskaart en gaat open zodra je de vorige hebt afgerond. In de kleurenlessen benoemt Camiel de gevonden kleuren en telt hij de stenen hardop. In de vormen- en tellessen noemt hij bij elke stap de volgende vorm of het volgende getal. Een afgerond doel wordt kleiner op zijn voetstuk en krijgt een vinkje. Een korte klank bevestigt de aanraking. Een pijl helpt je verder als het doel buiten beeld ligt. Je kunt pauzeren om geluid en contrast aan te passen. De eerdere technische integratie van **alpha-v0.0.4** is gemergd via [PR #10](https://github.com/Euraika-Labs/Project-Camiel/pull/10).
