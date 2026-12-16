@@ -50,6 +50,8 @@ var _shown: Array[Button] = []
 var _chapter_tabs: Array[Button] = []
 var _chapter := 0
 ## The Taalwereld cards, in their own scroll window beside the lesson grid.
+const LANGUAGE_TITLE_SIZE := 24  # the lesson cards' title size
+const LANGUAGE_TITLE_MIN := 18
 var _language_buttons: Array[Button] = []
 var _language_scroll: ScrollContainer
 var _language_grid: GridContainer
@@ -167,6 +169,9 @@ func _build_language_cards() -> void:
 		var illustration: TextureRect = button.get_node("%Illustration")
 		illustration.texture = LANGUAGE_ART.icon(entry["art"])
 		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# Story titles are longer than lesson names: they may wrap instead of
+		# pushing past the card's edge (_fit_language_titles picks the size).
+		(button.get_node("%Caption") as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_language_grid.add_child(button)
 		button.pressed.connect(_on_language_card_pressed.bind(String(entry["launch"])))
 		_language_buttons.append(button)
@@ -249,6 +254,7 @@ func _layout_screen(portrait: bool) -> void:
 	for button: Button in _buttons + _language_buttons:
 		button.custom_minimum_size = card_size
 		button.get_node("%Photo").custom_minimum_size.y = photo_height
+	_fit_language_titles(card_size.x, photo_height)
 	if _language_grid != null:
 		_language_grid.columns = %LessonGrid.columns
 	# The grid scrolls inside whatever height is left between heading and footer.
@@ -317,6 +323,24 @@ func _on_lesson_card_pressed(button: Button, target_path: String) -> void:
 		_nudge_locked(button)
 		return
 	_on_lesson_button_pressed(target_path)
+
+
+## Shrinks each Taalwereld title until it fits on one line beside the stars,
+## down to a readable floor. A title still too long wraps onto two lines, and
+## its picture gives up one line of height so the card keeps its size.
+func _fit_language_titles(card_width: float, photo_height: float) -> void:
+	# Card padding (12 + 12), the stars icon (51) and the gap after it (9).
+	var room := card_width - 24.0 - 51.0 - 9.0
+	for button: Button in _language_buttons:
+		var title := button.get_node("%Caption") as Label
+		var font := title.get_theme_font("font")
+		var size := LANGUAGE_TITLE_SIZE
+		while size > LANGUAGE_TITLE_MIN and font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+			size -= 1
+		title.add_theme_font_size_override("font_size", size)
+		var wraps := font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room
+		var photo := button.get_node("%Photo") as Control
+		photo.custom_minimum_size.y = photo_height - (font.get_height(size) if wraps else 0.0)
 
 
 ## A Taalwereld card tells the language game what to open, then goes there.

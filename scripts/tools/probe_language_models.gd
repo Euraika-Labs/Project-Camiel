@@ -104,6 +104,14 @@ func _check_lessons_tab() -> void:
 		await process_frame
 		_check(grid.is_visible_in_tree(), "the Taalwereld tab shows its cards")
 		_check(not (screen.find_child("LessonScroll", true, false) as Control).visible, "the Taalwereld tab hides the lessons")
+		# Both layouts: wide (three columns) and a narrow phone (two columns).
+		for portrait: bool in [false, true]:
+			screen.call("_layout_screen", portrait)
+			await process_frame
+			await process_frame
+			_check_language_titles(grid, "portrait" if portrait else "landscape")
+		screen.call("_layout_screen", false)
+		await process_frame
 		var game: GDScript = load("res://scripts/language/game/language_game.gd")
 		var card := grid.get_node("Language_honger") as Button
 		_check(card != null, "the honger adventure has a card")
@@ -119,6 +127,15 @@ func _check_lessons_tab() -> void:
 	menu.queue_free()
 	screen.queue_free()
 	await process_frame
+
+
+func _check_language_titles(grid: GridContainer, layout: String) -> void:
+	for each: Button in grid.get_children():
+		var title := each.get_node("%Caption") as Label
+		var card := each.get_global_rect()
+		var box := title.get_global_rect()
+		var inside := box.end.x <= card.end.x - 6.0 and box.end.y <= card.end.y and card.size.y <= each.custom_minimum_size.y + 0.5
+		_check(inside and title.get_line_count() <= 2, "%s (%s): title '%s' stays inside its card" % [each.name, layout, title.text])
 
 
 func _has_mesh(node: Node) -> bool:
