@@ -41,7 +41,7 @@ PALETTE.update({name: _hex(code) for name, code in {
     "cat_eye": "8fd16f", "inner_pink": "f6b6c3", "pad": "ef9aa8", "bird": "5aa7f0", "bird_dark": "3f86d6",
     "bird_belly": "d6ecff", "beak": "f7a531", "bunny": "857b70", "bear": "a8693a", "bear_light": "e3b07e",
     "skin": "f6c9a4", "hair": "e2a23b", "dress": "ef6fa8", "shoe": "c0392b", "blanket": "7cc3f0",
-    "camiel": "2b2420", "cloud": "c9d6e3", "sun": "ffd23f", "iris": "a8693a",
+    "camiel": "2b2420", "loaf": "d98f45", "loaf_dark": "8a4f1d", "cloud": "c9d6e3", "sun": "ffd23f", "iris": "a8693a",
 }.items()})
 
 
@@ -219,15 +219,22 @@ def build_banaan():
 
 
 def build_brood():
-    """A tin loaf: a light baked base under a domed golden crust with three cuts."""
-    base = box(material("light_wood", roughness=0.85), (0, 0, 0.21), (0.86, 0.5, 0.42), bevel=0.07)
-    dome = sphere(material("crust", roughness=0.8), (0, 0, 0.42), 0.5, scale=(0.98, 0.6, 0.42))
-    cuts = []
-    for x in (-0.24, 0.0, 0.24):
-        cut = box(material("crumb"), (x, -0.1, 0.6), (0.06, 0.34, 0.04), bevel=0.012)
-        cut.rotation_euler = (radians(-22), 0, radians(-30))
-        cuts.append(cut)
-    return [base, dome, *cuts]
+    """A golden tin loaf like the card: a softly rounded body under a domed
+    crust with three dark diagonal cuts and a dusting of flour."""
+    crust = material("loaf", roughness=0.85)
+    body = box(crust, (0, 0, 0.25), (1.0, 0.62, 0.5), bevel=0.16)
+    body.modifiers["bevel"].segments = 6
+    for poly in body.data.polygons:
+        poly.use_smooth = True
+    parts = [body, sphere(crust, (0, 0, 0.47), 0.5, scale=(1.02, 0.63, 0.38))]
+    for x in (-0.26, 0.0, 0.26):
+        top = 0.47 + 0.19 * (1 - (x / 0.51) ** 2) ** 0.5
+        cut = sphere(material("loaf_dark"), (x, -0.02, top - 0.02), 0.16, scale=(0.2, 1.0, 0.14))
+        cut.rotation_euler = (0, 0, radians(32))
+        parts.append(cut)
+    for x, z in [(-0.3, 0.24), (0.05, 0.16), (0.3, 0.3), (-0.12, 0.36)]:
+        parts.append(sphere(material("white"), (x, -0.315, z), 0.018, scale=(1.0, 0.4, 1.0)))
+    return parts
 
 
 def build_water():
