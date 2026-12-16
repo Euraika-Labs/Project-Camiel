@@ -7,7 +7,7 @@ Project Camiel is een Nederlandstalig educatief 3D-spel in Godot, met Camiel de 
 
 ## Taalwereld in de werkmap
 
-Kies **Spelen → Taalwereld** voor zes avonturen, vrij ontdekken in huis of tuin en adaptief oefenen met 40 woorden. Tik op een plaatje: Camiel loopt erheen en je hoort Nederlands met een Vlaamse stem. Geen joystick, microfoon of account nodig. De 50 bewegingslessen blijven apart beschikbaar. Zie [spelen en voortgang](docs/quick-start.md#taalwereld) en [samen uitproberen](docs/speelproef-taal.md). De onderstaande releasegegevens beschrijven eerdere builds.
+Kies **Lessen** en dan bovenaan het tabblad **Taalwereld · Woordjes** voor zes avonturen, vrij ontdekken in huis of tuin en adaptief oefenen met 40 woorden. Elk woord staat als bewegend 3D-voorwerp in de kamer of tuin. Tik erop: Camiel loopt erheen en je hoort Nederlands met dezelfde Vlaamse stem als in de rest van het spel. Geen joystick, microfoon of account nodig. De 50 bewegingslessen blijven apart beschikbaar. Zie [spelen en voortgang](docs/quick-start.md#taalwereld) en [samen uitproberen](docs/speelproef-taal.md). De onderstaande releasegegevens beschrijven eerdere builds.
 
 ## Ontwikkelstatus
 

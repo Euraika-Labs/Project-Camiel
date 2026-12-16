@@ -86,7 +86,7 @@ theme = ExtResource("1_wu84c")
 script = ExtResource("4_oa1go")
 label_text = "Lessen"
 icon_kind = "lesson_shapes"
-caption = "Kies uit zes opdrachten"
+caption = "50 lessen en de Taalwereld"
 
 [node name="IntroButton" parent="CenterContainer/MarginContainer/Content/OtherChoices" instance=ExtResource("3_rtw2f")]
 unique_name_in_owner = true
