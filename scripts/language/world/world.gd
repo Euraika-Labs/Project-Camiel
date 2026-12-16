@@ -38,7 +38,8 @@ const HOME_POINT := Vector2(0.5, 0.44)
 ## keeps its card.
 const MODEL_DIR := "res://assets/language/models/"
 ## How far each prop turns from facing the camera, in degrees.
-const MODEL_TURN := {"deur": 0.0, "raam": 0.0, "bal": 0.0, "appel": -15.0, "banaan": 0.0, "water": 0.0, "boom": 0.0, "bloem": 0.0, "auto": -28.0}
+const MODEL_TURN := {"deur": 0.0, "raam": 0.0, "bal": 0.0, "appel": -15.0, "banaan": 0.0, "water": 0.0, "boom": 0.0, "bloem": 0.0, "auto": -28.0,
+	"neus": 0.0, "oog": 0.0, "poot": 0.0, "slapen": -8.0, "vogel": -15.0}
 ## The door and window are set into the wall (or the garden house front)
 ## instead of standing on the floor: x in metres, the height of their bottom
 ## edge and their size. Their spots are kept clear of wall decoration in stage.gd.
@@ -51,7 +52,24 @@ const WALL_TAP_MARGIN := 0.12
 ## How much of the card height each prop may fill: props have depth, and a
 ## tree should stand tall beside a flower. Words not listed use MODEL_FILL.
 const MODEL_FILL := 0.7
-const MODEL_FILL_BY_WORD := {"boom": 1.0, "stoel": 0.85, "bloem": 0.8, "gras": 0.55, "plas": 0.6, "water": 0.6, "appel": 0.55}
+const MODEL_FILL_BY_WORD := {"boom": 1.0, "stoel": 0.85, "bloem": 0.8, "gras": 0.55, "plas": 0.6, "water": 0.6, "appel": 0.55,
+	"hond": 0.8, "kat": 0.8, "konijn": 0.8, "beer": 0.8, "pop": 0.85, "vogel": 0.7, "slapen": 0.75}
+## How much of its cell "klein" fills, compared with the carrier on its own.
+const SMALL_FILL := 0.42
+## Body-part close-ups lean back toward the lens like a card, so the part
+## faces the child instead of the ceiling.
+const CLOSE_UPS := ["neus", "oor", "oog", "poot"]
+
+## Where a place word puts its object on each reference, as a fraction of the
+## reference: x and z of its half width and half depth (+z toward the lens), y
+## of its height. "size" is the object's height as a fraction of the
+## reference's. "naast" needs no anchor: the object stands beside it.
+const PLACE := {
+	"tafel": {"size": 0.62, "op": Vector3(0.0, 1.0, 0.0), "onder": Vector3(0.0, 0.0, 0.45)},
+	"stoel": {"size": 0.34, "op": Vector3(0.0, 0.43, 0.25), "onder": Vector3(0.0, 0.0, 0.85)},
+	"boom": {"size": 0.34, "in": Vector3(0.15, 0.5, 0.95), "onder": Vector3(0.45, 0.0, 0.9)},
+	"auto": {"size": 0.62, "in": Vector3(-0.3, 0.3, 0.0)},
+}
 
 var interactive := true
 
@@ -348,7 +366,7 @@ func _make_item(data: Dictionary) -> Dictionary:
 	face.add_child(pivot)
 	# A plain object with a modelled prop stands in the room as real 3D; every
 	# other picture (and any prop that fails to load) is a picture-book card.
-	var model := _make_model(visual) if variant.is_empty() else null
+	var model := _make_model(data)
 	var sprite: Sprite3D = null
 	if model == null:
 		sprite = Sprite3D.new()
@@ -368,40 +386,116 @@ func _make_item(data: Dictionary) -> Dictionary:
 		pivot.add_child(model)
 	return {
 		data = data, visual = visual, variant = variant, root = root, face = face, pivot = pivot,
-		sprite = sprite, model = model, display = sprite if model == null else model,
+		sprite = sprite, model = model, display = sprite if model == null else model, parts = [],
 		wall = model != null and WALL_SLOTS.has(visual),
 		shadow = shadow, cell = Rect2(), width = 1.0, height = 1.0,
 		idle = null, home = Vector3.ZERO,
 	}
 
 
-## A holder around the prop's GLB, or null when the word has no model. The
-## holder is what idles and squashes; the prop inside is scaled by _layout().
-func _make_model(visual: String) -> Node3D:
-	var path := MODEL_DIR + visual + ".glb"
-	if not ResourceLoader.exists(path):
-		return null
-	var scene := load(path) as PackedScene
-	if scene == null:
+## A holder around the item's 3D prop, or null when it has none. The holder
+## is what idles and squashes; the prop inside is scaled by _layout(). Each of
+## the 40 words has one: a plain object, a body part close-up (the owner's own
+## when that animal has one), a carrier shown big or small, a carrier in the
+## rain or in the sun, or an object placed in/on/under/beside a reference.
+func _make_model(data: Dictionary) -> Node3D:
+	var word := String(data.get("word", ""))
+	var visual := String(data.get("visual", word))
+	var variant := String(data.get("variant", ""))
+	var prop: Node3D = null
+	var turn_key := visual
+	match word:
+		"groot", "klein":
+			prop = _prop(variant)
+			turn_key = variant
+		"nat", "droog":
+			prop = _weather(variant, "wolk" if word == "nat" else "zon")
+			turn_key = variant
+		"in", "op", "onder", "naast":
+			prop = _placed(word, visual, variant)
+		_:
+			if not variant.is_empty():
+				prop = _prop(visual + "_" + variant)
+			if prop == null:
+				prop = _prop(visual)
+	if prop == null:
 		return null
 	var holder := Node3D.new()
 	holder.name = "Model"
-	var prop := scene.instantiate() as Node3D
-	if prop == null:
-		return null
 	prop.name = "Prop"
 	# A three-quarter turn shows that it is a real thing with sides.
-	prop.rotation.y = deg_to_rad(MODEL_TURN.get(visual, -22.0))
+	prop.rotation.y = deg_to_rad(MODEL_TURN.get(turn_key, -22.0))
 	holder.add_child(prop)
 	return holder
 
 
+## One prop scene from the models folder, or null.
+func _prop(id: String) -> Node3D:
+	if id.is_empty():
+		return null
+	var path := MODEL_DIR + id + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	return scene.instantiate() as Node3D if scene != null else null
+
+
+## Adds the prop to the group at `height` metres tall, centred on its
+## footprint with its bottom on y = 0. Returns its size after scaling.
+func _unit(group: Node3D, prop: Node3D, height := 1.0) -> Vector3:
+	group.add_child(prop)
+	var bounds := _bounds_in(prop, prop)
+	var fit := height / maxf(bounds.size.y, 0.001)
+	prop.scale = Vector3.ONE * fit
+	var centre := bounds.get_center()
+	prop.position = -Vector3(centre.x, bounds.position.y, centre.z) * fit
+	return bounds.size * fit
+
+
+## "nat"/"droog": the carrier under a rain cloud with a puddle, or beside the
+## sun. Both weather props are drawn around a carrier one metre tall.
+func _weather(carrier: String, weather: String) -> Node3D:
+	var thing := _prop(carrier)
+	var sky := _prop(weather)
+	if thing == null or sky == null:
+		return null
+	var group := Node3D.new()
+	_unit(group, thing)
+	group.add_child(sky)
+	return group
+
+
+## "in"/"op"/"onder"/"naast": the object placed on the reference.
+func _placed(word: String, reference: String, object: String) -> Node3D:
+	var base := _prop(reference)
+	var thing := _prop(object)
+	if base == null or thing == null:
+		return null
+	var place: Dictionary = PLACE.get(reference, {})
+	var group := Node3D.new()
+	var base_size := _unit(group, base)
+	var spot := Node3D.new()
+	group.add_child(spot)
+	var thing_size := _unit(spot, thing, float(place.get("size", 0.45)))
+	if word == "naast":
+		spot.position = Vector3(base_size.x * 0.5 + 0.06 + thing_size.x * 0.5, 0.0, 0.0)
+	else:
+		var at: Vector3 = place.get(word, Vector3.ZERO)
+		spot.position = Vector3(at.x * base_size.x * 0.5, at.y, at.z * base_size.z * 0.5)
+	return group
+
 ## The prop's bounds in its holder's space, before layout scaling.
 static func _model_bounds(holder: Node3D) -> AABB:
+	return _bounds_in(holder.get_node("Prop") as Node3D, holder)
+
+
+## The meshes under `top`, in `space` (top itself or one of its ancestors).
+## Moving parts count at their rest pose so an idle wag never resizes a prop.
+static func _bounds_in(top: Node3D, space: Node3D) -> AABB:
 	var bounds := AABB()
 	var first := true
-	var prop := holder.get_node("Prop") as Node3D
-	var stack: Array[Node] = [prop]
+	var holder := space
+	var stack: Array[Node] = [top]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
 		stack.append_array(node.get_children())
@@ -410,7 +504,8 @@ static func _model_bounds(holder: Node3D) -> AABB:
 			var to_holder := Transform3D.IDENTITY
 			var walk: Node = mesh_node
 			while walk != holder and walk is Node3D:
-				to_holder = (walk as Node3D).transform * to_holder
+				var step: Transform3D = (walk as Node3D).get_meta("rest", (walk as Node3D).transform)
+				to_holder = step * to_holder
 				walk = walk.get_parent()
 			var box := to_holder * mesh_node.mesh.get_aabb()
 			bounds = box if first else bounds.merge(box)
@@ -469,12 +564,14 @@ func _layout(entrance: bool) -> void:
 			# Upright on the floor, turned toward the lens only around the vertical.
 			var look := -_camera.global_basis.z
 			face.global_basis = Basis(Vector3.UP, atan2(-look.x, -look.z))
+			if String(item.visual) in CLOSE_UPS:
+				face.global_basis = _camera.global_basis
 			var prop := (item.model as Node3D).get_node("Prop") as Node3D
 			prop.scale = Vector3.ONE
 			prop.position = Vector3.ZERO
 			var bounds := _model_bounds(item.model)
 			var across := maxf(maxf(bounds.size.x, bounds.size.z), 0.001)
-			var fill: float = MODEL_FILL_BY_WORD.get(String(item.visual), MODEL_FILL)
+			var fill := _model_fill(item)
 			var fit := minf(height * fill / maxf(bounds.size.y, 0.001),
 					cell.size.x * FILL_WIDTH * metres_per_pixel / across)
 			var centre := bounds.get_center()
@@ -507,6 +604,23 @@ func _layout(entrance: bool) -> void:
 		_camiel.place_at(_home_point())
 	elif not _busy and not _camiel.is_walking():
 		_camiel.go_to(_home_point())
+
+
+## How much of its cell a prop fills: its own share, or for "groot"/"klein"
+## the carrier's, filled out or shrunk so the two read as big and small.
+func _model_fill(item: Dictionary) -> float:
+	var data: Dictionary = item.data
+	var word := String(data.get("word", ""))
+	match word:
+		"groot":
+			return 1.0
+		"klein":
+			return float(MODEL_FILL_BY_WORD.get(String(item.variant), MODEL_FILL)) * SMALL_FILL
+		"nat", "droog":
+			return 0.95
+		"in", "op", "onder", "naast":
+			return float(MODEL_FILL_BY_WORD.get(String(data.get("visual", "")), MODEL_FILL))
+	return float(MODEL_FILL_BY_WORD.get(String(item.visual), MODEL_FILL))
 
 
 ## A door or window set into the wall at its fixed spot, at its real size. Its
@@ -683,6 +797,126 @@ func _start_idle(item: Dictionary) -> void:
 			tween.tween_property(sprite, "scale", Vector3.ONE, 1.5).set_trans(Tween.TRANS_SINE)
 	item.idle = tween
 	pivot.rotation = Vector3.ZERO
+	_animate_parts(item)
+
+
+## The moving parts of a prop each do their own little thing, named in the
+## props script (build_language_props.py): tails wag, wings flap, ears twitch,
+## an arm waves, an eye blinks, a nose sniffs, rain falls, the sun's rays turn.
+func _animate_parts(item: Dictionary) -> void:
+	for old in item.parts:
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	item.parts = []
+	if item.model == null or item.wall:
+		return
+	var stack: Array[Node] = [item.model]
+	var index := 0
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if not node is Node3D or node == item.model:
+			continue
+		var part := node as Node3D
+		var motion := _part_motion(part.name)
+		if motion.is_empty():
+			continue
+		if part.has_meta("rest"):
+			part.transform = part.get_meta("rest")
+		else:
+			part.set_meta("rest", part.transform)
+		item.parts.append(_loop_part(part, motion, index))
+		index += 1
+
+
+## The kind of motion for a part name, or "" for a part that keeps still.
+static func _part_motion(part_name: String) -> String:
+	for prefix: String in ["Tail", "Head", "WingL", "WingR", "EarL", "EarR", "Ear", "FlopL", "FlopR", "ArmL", "ArmR", "Eye", "Nose", "Paw", "Blanket", "Zzz", "Drop", "Rays"]:
+		if part_name.begins_with(prefix):
+			return prefix
+	return ""
+
+
+func _loop_part(part: Node3D, motion: String, index: int) -> Tween:
+	var rest: Transform3D = part.get_meta("rest")
+	var turn := rest.basis.get_euler()
+	var tween := part.create_tween().set_loops()
+	match motion:
+		"Tail":
+			tween.tween_interval(0.5 + 0.2 * index)
+			for i in 3:
+				tween.tween_property(part, "rotation:y", turn.y + 0.5, 0.13).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(part, "rotation:y", turn.y - 0.5, 0.13).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:y", turn.y, 0.12)
+		"Head":
+			tween.tween_property(part, "rotation:z", turn.z + 0.13, 1.1).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z - 0.13, 2.2).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z, 1.1).set_trans(Tween.TRANS_SINE)
+		"WingL", "WingR":
+			var up := -0.7 if motion == "WingL" else 0.7
+			tween.tween_interval(1.2)
+			for i in 3:
+				tween.tween_property(part, "rotation:z", turn.z + up, 0.1).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(part, "rotation:z", turn.z, 0.1).set_trans(Tween.TRANS_SINE)
+		"EarL", "EarR":
+			tween.tween_interval(1.4 + (0.15 if motion == "EarR" else 0.0))
+			tween.tween_property(part, "rotation:x", turn.x - 0.35, 0.12).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:x", turn.x, 0.2).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:x", turn.x - 0.2, 0.1).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:x", turn.x, 0.18).set_trans(Tween.TRANS_SINE)
+		"FlopL", "FlopR":
+			var out := -0.35 if motion == "FlopL" else 0.35
+			tween.tween_interval(0.9)
+			for i in 2:
+				tween.tween_property(part, "rotation:z", turn.z + out, 0.16).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(part, "rotation:z", turn.z, 0.2).set_trans(Tween.TRANS_SINE)
+		"Ear":
+			tween.tween_property(part, "rotation:z", turn.z + 0.22, 0.45).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z - 0.12, 0.6).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z, 0.45).set_trans(Tween.TRANS_SINE)
+			tween.tween_interval(0.6)
+		"ArmR":
+			tween.tween_interval(1.2)
+			tween.tween_property(part, "rotation:z", turn.z + 2.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for i in 2:
+				tween.tween_property(part, "rotation:z", turn.z + 1.6, 0.2).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(part, "rotation:z", turn.z + 2.0, 0.2).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z, 0.4).set_trans(Tween.TRANS_SINE)
+		"ArmL":
+			tween.tween_property(part, "rotation:z", turn.z - 0.15, 1.2).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z, 1.2).set_trans(Tween.TRANS_SINE)
+		"Eye":
+			tween.tween_interval(2.2)
+			tween.tween_property(part, "scale:y", 0.08, 0.08)
+			tween.tween_property(part, "scale:y", 1.0, 0.12)
+		"Nose":
+			tween.tween_interval(1.0)
+			for i in 2:
+				tween.tween_property(part, "scale", Vector3.ONE * 1.15, 0.14).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(part, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_SINE)
+		"Paw":
+			tween.tween_property(part, "rotation:z", turn.z + 0.3, 0.35).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z - 0.3, 0.7).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "rotation:z", turn.z, 0.35).set_trans(Tween.TRANS_SINE)
+			tween.tween_interval(0.8)
+		"Blanket":
+			tween.tween_property(part, "scale:y", 1.07, 1.4).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "scale:y", 1.0, 1.4).set_trans(Tween.TRANS_SINE)
+		"Zzz":
+			tween.tween_property(part, "position:y", rest.origin.y + 0.12, 1.4).set_trans(Tween.TRANS_SINE)
+			tween.parallel().tween_property(part, "scale", Vector3.ONE * 1.12, 1.4).set_trans(Tween.TRANS_SINE)
+			tween.tween_property(part, "position:y", rest.origin.y, 1.4).set_trans(Tween.TRANS_SINE)
+			tween.parallel().tween_property(part, "scale", Vector3.ONE, 1.4).set_trans(Tween.TRANS_SINE)
+		"Drop":
+			# Fall to the puddle, then start again at the cloud, each drop in turn.
+			tween.tween_interval(0.22 * index)
+			tween.tween_property(part, "position:y", 0.05, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tween.tween_callback(func(): part.position.y = rest.origin.y)
+			tween.tween_interval(0.5)
+		"Rays":
+			tween.tween_property(part, "rotation:z", turn.z + TAU, 8.0)
+			tween.tween_callback(func(): part.rotation.z = turn.z)
+	return tween
 
 
 # --- actions -----------------------------------------------------------------
