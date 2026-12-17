@@ -276,6 +276,12 @@
 		}
 
 		async function startCamiel() {
+			// A double-clicked index.html (file://) cannot load index.wasm and
+			// index.pck: browsers block that. The launcher next to it serves the folder.
+			if (window.location.protocol === "file:") {
+				showFailure("Dubbelklik op \u201cCamiel starten\u201d in deze map. Een browser kan Camiel niet rechtstreeks uit index.html openen.", false);
+				return;
+			}
 			if (window.isSecureContext === false) {
 				showFailure("Open Camiel via een HTTPS-link. Op de computer met de webserver werkt ook het lokale startadres.", false);
 				return;

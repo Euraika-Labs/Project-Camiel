@@ -21,6 +21,8 @@ TARGETS = {
     "web": ("Web", ".html"),
 }
 WINDOWS_PORTABLE = "windows-portable"
+# Double-click start for the Web build: browsers cannot run it from file://.
+WEB_LAUNCHER = ("Camiel starten.cmd", "camiel_server.ps1")
 # The GUI executable from the official Godot 4.7.2-stable Windows x86_64 ZIP.
 WINDOWS_RUNTIME_SHA256 = "ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424"
 
@@ -122,6 +124,8 @@ def build(
             for extension in (".js", ".wasm", ".pck"):
                 if not entry.with_suffix(extension).is_file():
                     raise ValueError(f"Web export missing {extension}")
+            for name in WEB_LAUNCHER:
+                shutil.copyfile(root / "web" / "launcher" / name, payload / name)
         return package(target, payload, output, stem)
 
 

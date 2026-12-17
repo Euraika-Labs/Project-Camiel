@@ -63,6 +63,18 @@ pak het artifact en daarna `Camiel-<versie>-web.zip` uit en serveer de map met
 Houd de **hele** exportmap samen, inclusief `index.html`, `index.js`, `index.wasm`,
 `index.pck` en gegenereerde pictogrammen/audiohulpbestanden. De PCK staat los van
 HTML. Open `index.html` niet via `file://`: het spel moet via HTTP(S) worden geladen.
+Het laadscherm zegt dat ook wanneer iemand `index.html` toch dubbelklikt.
+
+## Zonder installatie starten op Windows
+
+Het webarchief van `build_release.py` bevat **Camiel starten.cmd** en
+`camiel_server.ps1` (bron: `web/launcher/`). Dubbelklik op **Camiel starten** in
+de uitgepakte map: een kleine server op `http://localhost:8060` start alleen voor
+deze computer en de standaardbrowser opent Camiel. Python is niet nodig. Laat het
+venster open tijdens het spelen en sluit het om te stoppen. Is poort 8060 bezet,
+dan neemt de server de volgende vrije poort tot 8069; een andere poort heeft een
+eigen browseropslag. Een export vanuit de editor bevat deze twee bestanden niet:
+kopieer ze dan zelf naast `index.html`.
 
 Godot genereert `index.html` uit `web/loading_shell.html`. Het Nederlandstalige
 laadscherm gebruikt het opstartbeeld uit de projectinstellingen en toont
