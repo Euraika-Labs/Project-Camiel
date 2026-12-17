@@ -141,6 +141,10 @@ class ReleaseBuildTests(unittest.TestCase):
                     for extension in (".js", ".wasm", ".pck"):
                         path.with_suffix(extension).write_bytes(b"web resource")
         self.project.write_text('[application]\nconfig/version="2.3.4"\n')
+        launcher = self.root / "web" / "launcher"
+        launcher.mkdir(parents=True)
+        for name in build_release.WEB_LAUNCHER:
+            (launcher / name).write_text("start")
         with patch.object(build_release.subprocess, "check_output", return_value="4.7.2.stable"), patch.object(build_release, "run_godot", side_effect=fake_engine):
             for target in build_release.TARGETS:
                 archive = build_release.build(target, "godot", self.root, self.root)
@@ -149,7 +153,8 @@ class ReleaseBuildTests(unittest.TestCase):
                 self.assertGreater(archive.stat().st_size, 0)
                 if target == "web":
                     with zipfile.ZipFile(archive) as bundle:
-                        self.assertEqual(["index.html", "index.js", "index.pck", "index.wasm"], bundle.namelist())
+                        self.assertEqual(sorted(["index.html", "index.js", "index.pck", "index.wasm", *build_release.WEB_LAUNCHER]),
+                                         sorted(bundle.namelist()))
 
     def test_wrong_engine_fails_before_export(self):
         with patch.object(build_release.subprocess, "check_output", return_value="4.6.2.stable"), patch.object(build_release, "run_godot") as run:
